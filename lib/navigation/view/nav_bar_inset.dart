@@ -1,3 +1,7 @@
+import 'dart:io' show Platform;
+
+import 'package:device_info_plus/device_info_plus.dart';
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/material.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:shared/shared.dart' show logE;
@@ -15,11 +19,29 @@ abstract final class LiquidGlassSetup {
   /// opens; the glass widgets load their shaders again when they first build.
   static Future<void> initialize() async {
     try {
-      await LiquidGlassWidgets.initialize().timeout(
-        const Duration(seconds: 3),
-      );
+      await LiquidGlassWidgets.initialize(
+        // Its warning of slow frames (debug builds only, sent on to the crash
+        // log) measures the iOS simulator's GPU there, which says nothing of
+        // a phone's: on for phones only.
+        enablePerformanceMonitor: !await _onIosSimulator(),
+      ).timeout(const Duration(seconds: 3));
     } catch (error, stackTrace) {
       logE('Liquid Glass setup failed', error: error, stackTrace: stackTrace);
+    }
+  }
+
+  /// Whether this is the iOS simulator. Not asked in a release build (the
+  /// monitor is off there anyway). Dart sees no environment on iOS, so the
+  /// simulator's own variables can't tell.
+  static Future<bool> _onIosSimulator() async {
+    if (kReleaseMode || !Platform.isIOS) return false;
+    try {
+      final ios = await DeviceInfoPlugin().iosInfo.timeout(
+        const Duration(seconds: 1),
+      );
+      return !ios.isPhysicalDevice;
+    } catch (_) {
+      return false;
     }
   }
 
@@ -47,6 +69,5 @@ class NavBarInset extends InheritedWidget {
       context.dependOnInheritedWidgetOfExactType<NavBarInset>()?.height ?? 0;
 
   @override
-  bool updateShouldNotify(NavBarInset oldWidget) =>
-      height != oldWidget.height;
+  bool updateShouldNotify(NavBarInset oldWidget) => height != oldWidget.height;
 }
