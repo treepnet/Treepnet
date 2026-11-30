@@ -54,7 +54,10 @@ streams:
   me:
     auto_subscribe: true
     queries:
-      - SELECT id, email, birthday, gender, push_token, last_seen_at FROM profiles AS my_profile WHERE id = auth.user_id()
+      # onboarded_at and notifications_seen_at are the owner's own (#80): they
+      # used to sync to every follower. 1.0.9+ reads them from my_profile
+      # (COALESCE with profiles); 1.0.10 is forced (minBuild 10).
+      - SELECT id, email, birthday, gender, push_token, last_seen_at, onboarded_at, notifications_seen_at FROM profiles AS my_profile WHERE id = auth.user_id()
       - SELECT * FROM likes WHERE user_id = auth.user_id()
       - SELECT * FROM saved_posts WHERE user_id = auth.user_id()
       - SELECT * FROM saved_profiles WHERE saver_id = auth.user_id()
@@ -76,7 +79,7 @@ streams:
   authors:
     auto_subscribe: true
     queries:
-      - SELECT id, full_name, username, avatar_url, referral_tier, referral_tier_expires_at, bio, is_private, telegram, website, instagram, onboarded_at, notifications_seen_at FROM profiles WHERE id = auth.user_id() OR id IN followings
+      - SELECT id, full_name, username, avatar_url, referral_tier, referral_tier_expires_at, bio, is_private, telegram, website, instagram FROM profiles WHERE id = auth.user_id() OR id IN followings
       - SELECT * FROM profile_stats WHERE id = auth.user_id() OR id IN followings
       - SELECT * FROM posts WHERE user_id = auth.user_id() OR user_id IN followings
       - SELECT * FROM post_stats WHERE user_id = auth.user_id() OR user_id IN followings
@@ -92,7 +95,7 @@ streams:
   profile:
     accept_potentially_dangerous_queries: true
     queries:
-      - SELECT id, full_name, username, avatar_url, referral_tier, referral_tier_expires_at, bio, is_private, telegram, website, instagram, onboarded_at, notifications_seen_at FROM profiles WHERE id IN public_profile
+      - SELECT id, full_name, username, avatar_url, referral_tier, referral_tier_expires_at, bio, is_private, telegram, website, instagram FROM profiles WHERE id IN public_profile
       - SELECT * FROM profile_stats WHERE id IN public_profile
       - SELECT * FROM posts WHERE user_id IN public_profile
       - SELECT * FROM post_stats WHERE user_id IN public_profile
@@ -105,7 +108,7 @@ streams:
   profile_card:
     accept_potentially_dangerous_queries: true
     queries:
-      - SELECT id, full_name, username, avatar_url, referral_tier, referral_tier_expires_at, bio, is_private, telegram, website, instagram, onboarded_at, notifications_seen_at FROM profiles WHERE id = subscription.parameter('user_id')
+      - SELECT id, full_name, username, avatar_url, referral_tier, referral_tier_expires_at, bio, is_private, telegram, website, instagram FROM profiles WHERE id = subscription.parameter('user_id')
       - SELECT * FROM profile_stats WHERE id = subscription.parameter('user_id')
 
   # The app passes the post's author as `owner_id`; the queries only match
