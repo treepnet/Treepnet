@@ -1,7 +1,6 @@
 -- Remove the old PowerSync chat from the server, for good (step 2 of 2).
--- PENDING: not applied. To apply, copy it into migrations/ as the next
--- NNN_drop_legacy_chat.sql and run ./migrate.sh --dry-run, then ./migrate.sh.
--- Not undoable (only from a backup).
+-- Applied 2026-11-30, once 1.0.10 was forced on both platforms (minBuild 10)
+-- and all seven tables were found empty. Not undoable (only from a backup).
 --
 -- APPLY ONLY once no phone needs the old chat (lock_legacy_chat.sql, step 1,
 -- already emptied and closed the tables). It also changes the admin panel's
