@@ -130,23 +130,29 @@ class PopupDialogHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      onTap: onTap,
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.xxxs,
-      ),
-      horizontalTitleGap: AppSpacing.sm,
-      leading: UserProfileAvatar(
-        resizeHeight: 108,
-        avatarUrl: block.author.avatarUrl,
-        isLarge: false,
-        enableBorder: false,
-      ),
-      title: NameWithBadge(
-        userId: block.author.id,
-        name: block.author.username,
-        style: context.bodyLarge,
+    // Its own see-through Material: the card's background (under it) hid
+    // the tap's ripple, which a ListTile draws on the Material under it —
+    // and Flutter (3.50 on) reports that as an error in debug builds.
+    return Material(
+      type: MaterialType.transparency,
+      child: ListTile(
+        onTap: onTap,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.xxxs,
+        ),
+        horizontalTitleGap: AppSpacing.sm,
+        leading: UserProfileAvatar(
+          resizeHeight: 108,
+          avatarUrl: block.author.avatarUrl,
+          isLarge: false,
+          enableBorder: false,
+        ),
+        title: NameWithBadge(
+          userId: block.author.id,
+          name: block.author.username,
+          style: context.bodyLarge,
+        ),
       ),
     );
   }
