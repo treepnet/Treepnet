@@ -258,6 +258,10 @@ class _FeedPostGlobeState extends State<FeedPostGlobe>
     _aboveFirstPost?.removeListener(_measureAboveSoon);
     _listenForTapsOff(false);
     _listenForScroll(false);
+    // A finger still down when this goes (no cancel came: the list changed
+    // under it, not a route) taps nothing when it lifts.
+    _tapPointer = null;
+    _photoHits = const [];
     _closeOther();
     _grow.dispose();
     _heart?.dispose();
@@ -443,6 +447,9 @@ class _FeedPostGlobeState extends State<FeedPostGlobe>
   }
 
   void _onPhotosUp(PointerUpEvent event) {
+    // A finger lifted after this went (see [dispose]): what it was on is
+    // gone.
+    if (!mounted) return;
     _fingers.remove(event.pointer);
     if (event.pointer != _tapPointer) return;
     _tapPointer = null;

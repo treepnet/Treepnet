@@ -213,6 +213,26 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
   });
 
+  testWidgets('a finger lifted after the globe went taps nothing', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      Align(
+        alignment: Alignment.topLeft,
+        child: SizedBox(width: 300, child: FeedPostGlobe(block: _post)),
+      ),
+    );
+    await tester.pump();
+    // Down on the photo; the list changes under it (no route: no cancel).
+    final finger = await tester.startGesture(tester.getCenter(_photo()));
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pumpWidget(const SizedBox());
+    await finger.up();
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets("the globe's +, − and back buttons over the photos", (
     tester,
   ) async {
