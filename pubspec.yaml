@@ -99,6 +99,7 @@ dependencies:
     path: packages/authentication_client/firebase_authentication_client
   messenger_chat:
     path: packages/messenger_chat
+  timezone: ^0.11.2
   token_storage:
     path: packages/authentication_client/token_storage
   url_launcher: ^6.3.2

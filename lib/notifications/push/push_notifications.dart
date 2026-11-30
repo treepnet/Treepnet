@@ -6,6 +6,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:timezone/timezone.dart' as tz;
+import 'package:treepnet/notifications/push/come_back_reminder.dart';
 import 'package:user_repository/user_repository.dart';
 
 /// Thin wrapper around Firebase Cloud Messaging + local notifications.
@@ -78,8 +81,8 @@ class PushNotifications {
         requestBadgePermission: false,
         requestSoundPermission: false,
       );
-      // The app shows no notifications of its own (pushes are drawn by the
-      // phone), so there is no tap of ours to handle here.
+      // Pushes are drawn by the phone; the app's only own notification, the
+      // come-back reminder, just opens the app: no tap of ours to handle here.
       await _local.initialize(
         settings: const InitializationSettings(
           android: androidInit,
@@ -196,12 +199,109 @@ class PushNotifications {
   /// the front (what they said is in the app now; they stayed until swiped
   /// away, a read chat's too) and on sign-out (the next account signed in
   /// here could tap the last one's).
-  static Future<void> clearDelivered() async {
+  ///
+  /// That takes the come-back reminder too (a notification set for later):
+  /// signed in, it is set again, from now — the app has just been opened.
+  static Future<void> clearDelivered() => _inTurn(() async {
     if (!_localReady) return;
     try {
       await _local.cancelAll();
     } catch (_) {
       // Best effort: a tray that stays full is no reason to fail.
+    }
+    await _setComeBack();
+  });
+
+  /// The tray's clearing and the reminder's setting, one after another: a
+  /// clearing that ran after the reminder was set would take it away.
+  static Future<void> _turns = Future<void>.value();
+
+  static Future<void> _inTurn(Future<void> Function() step) {
+    final next = _turns.then((_) => step()).catchError((Object _) {});
+    _turns = next;
+    return next;
+  }
+
+  /// The come-back reminder's texts, in the app's language, while someone
+  /// is signed in ([setComeBackReminder]); none signed out.
+  static List<({String title, String body})>? _comeBackTexts;
+  static ({String name, String description})? _remindersChannel;
+
+  /// Sets the come-back reminder ([ComeBackReminder]) for the account signed
+  /// in, with [texts] (one of them comes, another each time) on a channel
+  /// named [channelName] — again whenever the app's language changes.
+  static Future<void> setComeBackReminder({
+    required String channelName,
+    required String channelDescription,
+    required List<({String title, String body})> texts,
+  }) {
+    _comeBackTexts = texts;
+    _remindersChannel = (name: channelName, description: channelDescription);
+    return _inTurn(_setComeBack);
+  }
+
+  /// Signed out: no reminder — the one set goes too.
+  static Future<void> stopComeBackReminder() {
+    _comeBackTexts = null;
+    return _inTurn(() async {
+      if (!_localReady) return;
+      try {
+        await _local.cancel(id: ComeBackReminder.id);
+      } catch (_) {
+        // Best effort: the clearing on sign-out takes it as well.
+      }
+    });
+  }
+
+  static Future<void> _setComeBack() async {
+    final texts = _comeBackTexts;
+    final channel = _remindersChannel;
+    if (!_localReady || texts == null || texts.isEmpty || channel == null) {
+      return;
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final now = DateTime.now();
+      final at = ComeBackReminder.fireTimeFor(now);
+      final variant = ComeBackReminder.variantFor(
+        now: now,
+        count: texts.length,
+        lastAt: prefs.getInt(ComeBackReminder.atKey),
+        lastVariant: prefs.getInt(ComeBackReminder.variantKey),
+      );
+      final text = texts[variant];
+      await _local
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >()
+          ?.createNotificationChannel(
+            AndroidNotificationChannel(
+              ComeBackReminder.channelId,
+              channel.name,
+              description: channel.description,
+            ),
+          );
+      await _local.zonedSchedule(
+        id: ComeBackReminder.id,
+        // That moment, wherever the phone is then (its clock's 19:00 now).
+        scheduledDate: tz.TZDateTime.from(at.toUtc(), tz.UTC),
+        notificationDetails: NotificationDetails(
+          android: AndroidNotificationDetails(
+            ComeBackReminder.channelId,
+            channel.name,
+            channelDescription: channel.description,
+          ),
+          iOS: const DarwinNotificationDetails(),
+        ),
+        // A little late is fine (no exact-alarm permission needed).
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        title: text.title,
+        body: text.body,
+      );
+      await prefs.setInt(ComeBackReminder.atKey, at.millisecondsSinceEpoch);
+      await prefs.setInt(ComeBackReminder.variantKey, variant);
+    } catch (_) {
+      // No permission, no plugin: no reminder, nothing else fails.
     }
   }
 
@@ -311,6 +411,7 @@ class PushNotifications {
   /// Clears the stored token so a signed-out device stops receiving pushes.
   /// Call *before* `logOut()` while the user id is still valid.
   static Future<void> disableForUser(UserRepository userRepository) async {
+    unawaited(stopComeBackReminder());
     await _tokenRefresh?.cancel();
     _tokenRefresh = null;
     _pendingToken = null;

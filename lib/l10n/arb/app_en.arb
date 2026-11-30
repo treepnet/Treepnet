@@ -975,5 +975,19 @@
     "description": "Trends: the tab of posts on their authors' globes, beside Posts"
   },
   "feedModeNewText": "New feed",
-  "feedModeClassicText": "Feed"
+  "feedModeClassicText": "Feed",
+  "comeBackReminderChannelName": "Reminders",
+  "@comeBackReminderChannelName": {
+    "description": "Android notification channel name for the reminder sent after three days without opening the app"
+  },
+  "comeBackReminderChannelDescription": "A reminder when you haven't opened the app for a few days",
+  "comeBackReminderTitle1": "The world is waiting 🌍",
+  "@comeBackReminderTitle1": {
+    "description": "Reminder notification after three days without opening the app (one of three, shown in turn)"
+  },
+  "comeBackReminderBody1": "See where your friends have been and add your own trips to the map.",
+  "comeBackReminderTitle2": "Your globe misses you",
+  "comeBackReminderBody2": "Come back: new places and new memories are waiting here.",
+  "comeBackReminderTitle3": "Haven't seen you in a while 👋",
+  "comeBackReminderBody3": "People you follow are sharing new trips. Take a look!"
 }

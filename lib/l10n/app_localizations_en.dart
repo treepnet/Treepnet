@@ -1886,4 +1886,32 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get feedModeClassicText => 'Feed';
+
+  @override
+  String get comeBackReminderChannelName => 'Reminders';
+
+  @override
+  String get comeBackReminderChannelDescription =>
+      'A reminder when you haven\'t opened the app for a few days';
+
+  @override
+  String get comeBackReminderTitle1 => 'The world is waiting 🌍';
+
+  @override
+  String get comeBackReminderBody1 =>
+      'See where your friends have been and add your own trips to the map.';
+
+  @override
+  String get comeBackReminderTitle2 => 'Your globe misses you';
+
+  @override
+  String get comeBackReminderBody2 =>
+      'Come back: new places and new memories are waiting here.';
+
+  @override
+  String get comeBackReminderTitle3 => 'Haven\'t seen you in a while 👋';
+
+  @override
+  String get comeBackReminderBody3 =>
+      'People you follow are sharing new trips. Take a look!';
 }

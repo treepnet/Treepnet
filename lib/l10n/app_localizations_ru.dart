@@ -1920,4 +1920,32 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get feedModeClassicText => 'Лента';
+
+  @override
+  String get comeBackReminderChannelName => 'Напоминания';
+
+  @override
+  String get comeBackReminderChannelDescription =>
+      'Напоминание, если вы несколько дней не заходили в приложение';
+
+  @override
+  String get comeBackReminderTitle1 => 'Мир ждёт вас 🌍';
+
+  @override
+  String get comeBackReminderBody1 =>
+      'Посмотрите, где побывали друзья, и отметьте свои путешествия на карте.';
+
+  @override
+  String get comeBackReminderTitle2 => 'Ваш глобус соскучился';
+
+  @override
+  String get comeBackReminderBody2 =>
+      'Возвращайтесь: новые места и новые воспоминания ждут здесь.';
+
+  @override
+  String get comeBackReminderTitle3 => 'Давно вас не видно 👋';
+
+  @override
+  String get comeBackReminderBody3 =>
+      'Те, на кого вы подписаны, делятся новыми путешествиями. Загляните!';
 }

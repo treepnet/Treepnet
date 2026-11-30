@@ -41,6 +41,9 @@ class _PushNotificationListenerState extends State<PushNotificationListener> {
   /// The language being written now, so one write is in flight at a time.
   String? _syncingLang;
 
+  /// The language the come-back reminder was last set in, for this user.
+  String? _reminderLang;
+
   /// Back in the foreground: a token or language the server didn't get
   /// (offline at the time) goes again.
   late final AppLifecycleListener _lifecycle;
@@ -76,6 +79,7 @@ class _PushNotificationListenerState extends State<PushNotificationListener> {
     if (_registeredFor == userId) return;
     _registeredFor = userId;
     _syncedLang = null;
+    _reminderLang = null;
     unawaited(
       PushNotifications.registerForUser(context.read<UserRepository>()),
     );
@@ -100,9 +104,34 @@ class _PushNotificationListenerState extends State<PushNotificationListener> {
         ? 'ru'
         : 'en';
     ChatSession.instance.setLanguage(lang);
+    final l10n = context.l10n;
+    if (lang != _reminderLang) {
+      _reminderLang = lang;
+      // Three days unopened: a reminder on the fourth (see ComeBackReminder),
+      // in the app's language.
+      unawaited(
+        PushNotifications.setComeBackReminder(
+          channelName: l10n.comeBackReminderChannelName,
+          channelDescription: l10n.comeBackReminderChannelDescription,
+          texts: [
+            (
+              title: l10n.comeBackReminderTitle1,
+              body: l10n.comeBackReminderBody1,
+            ),
+            (
+              title: l10n.comeBackReminderTitle2,
+              body: l10n.comeBackReminderBody2,
+            ),
+            (
+              title: l10n.comeBackReminderTitle3,
+              body: l10n.comeBackReminderBody3,
+            ),
+          ],
+        ),
+      );
+    }
     if (lang == _syncedLang || lang == _syncingLang) return;
     _syncingLang = lang;
-    final l10n = context.l10n;
     unawaited(
       PushNotifications.localizeChannel(
         name: l10n.notificationsText,
@@ -149,6 +178,9 @@ class _PushNotificationListenerState extends State<PushNotificationListener> {
           _registeredFor = null;
           _syncedLang = null;
           _syncingLang = null;
+          _reminderLang = null;
+          // No reminder to come back to an account no longer signed in.
+          unawaited(PushNotifications.stopComeBackReminder());
         }
       },
       child: const SizedBox.shrink(),

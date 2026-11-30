@@ -851,5 +851,13 @@
   "socialSignInWrongAccountText": "Это другой аккаунт. Выберите тот, с которым вы входите в Treepnet.",
   "trendsMapsTabText": "Карты",
   "feedModeNewText": "Новая лента",
-  "feedModeClassicText": "Лента"
+  "feedModeClassicText": "Лента",
+  "comeBackReminderChannelName": "Напоминания",
+  "comeBackReminderChannelDescription": "Напоминание, если вы несколько дней не заходили в приложение",
+  "comeBackReminderTitle1": "Мир ждёт вас 🌍",
+  "comeBackReminderBody1": "Посмотрите, где побывали друзья, и отметьте свои путешествия на карте.",
+  "comeBackReminderTitle2": "Ваш глобус соскучился",
+  "comeBackReminderBody2": "Возвращайтесь: новые места и новые воспоминания ждут здесь.",
+  "comeBackReminderTitle3": "Давно вас не видно 👋",
+  "comeBackReminderBody3": "Те, на кого вы подписаны, делятся новыми путешествиями. Загляните!"
 }

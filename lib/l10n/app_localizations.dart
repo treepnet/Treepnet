@@ -3194,6 +3194,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Feed'**
   String get feedModeClassicText;
+
+  /// Android notification channel name for the reminder sent after three days without opening the app
+  ///
+  /// In en, this message translates to:
+  /// **'Reminders'**
+  String get comeBackReminderChannelName;
+
+  /// No description provided for @comeBackReminderChannelDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'A reminder when you haven\'t opened the app for a few days'**
+  String get comeBackReminderChannelDescription;
+
+  /// Reminder notification after three days without opening the app (one of three, shown in turn)
+  ///
+  /// In en, this message translates to:
+  /// **'The world is waiting 🌍'**
+  String get comeBackReminderTitle1;
+
+  /// No description provided for @comeBackReminderBody1.
+  ///
+  /// In en, this message translates to:
+  /// **'See where your friends have been and add your own trips to the map.'**
+  String get comeBackReminderBody1;
+
+  /// No description provided for @comeBackReminderTitle2.
+  ///
+  /// In en, this message translates to:
+  /// **'Your globe misses you'**
+  String get comeBackReminderTitle2;
+
+  /// No description provided for @comeBackReminderBody2.
+  ///
+  /// In en, this message translates to:
+  /// **'Come back: new places and new memories are waiting here.'**
+  String get comeBackReminderBody2;
+
+  /// No description provided for @comeBackReminderTitle3.
+  ///
+  /// In en, this message translates to:
+  /// **'Haven\'t seen you in a while 👋'**
+  String get comeBackReminderTitle3;
+
+  /// No description provided for @comeBackReminderBody3.
+  ///
+  /// In en, this message translates to:
+  /// **'People you follow are sharing new trips. Take a look!'**
+  String get comeBackReminderBody3;
 }
 
 class _AppLocalizationsDelegate

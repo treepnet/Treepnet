@@ -20,6 +20,9 @@ package="com.treepnet.application">
     <!-- Push notifications (Android 13+ runtime permission). Requested in-context
          after the user signs in; delivery via FCM. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- The come-back reminder (a notification set for later, see
+         come_back_reminder.dart) is set again after the phone restarts. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- Strip the high-risk / legacy write permissions Google Play rejects,
          even if a plugin tries to merge them back in. Scoped storage means the
@@ -133,6 +136,22 @@ package="com.treepnet.application">
                 <data android:scheme="treepnet" android:host="invite" />
             </intent-filter>
         </activity>
+        <!-- flutter_local_notifications: shows a notification set for later
+             (the come-back reminder), and sets it again after a restart or an
+             app update. Without them it never shows. -->
+        <receiver
+            android:exported="false"
+            android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
+        <receiver
+            android:exported="false"
+            android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
+            </intent-filter>
+        </receiver>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
