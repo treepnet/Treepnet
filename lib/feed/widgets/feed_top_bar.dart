@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:app_ui/app_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:shared/shared.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:treepnet/app/app.dart';
 import 'package:treepnet/feed/feed_mode.dart';
 import 'package:treepnet/feed/widgets/top_bar_tab.dart';
@@ -126,8 +126,9 @@ class FeedTopBar extends StatelessWidget {
 }
 
 /// The switch at the feed's top left: the new feed (the profile's globe) or
-/// the usual one (the profile's grid), the picked side white with a black
-/// icon, as the app's white buttons.
+/// the usual one (the profile's grid). A small Liquid Glass bar, as the
+/// bottom bar: the picked side sits on the liquid pill, its icon filled; the
+/// other side's icon is lined.
 class FeedModeSwitch extends StatelessWidget {
   const FeedModeSwitch({
     required this.mode,
@@ -138,79 +139,55 @@ class FeedModeSwitch extends StatelessWidget {
   final FeedMode mode;
   final ValueSetter<FeedMode> onChanged;
 
+  /// The old switch's size, so the tabs beside it stay where they were.
+  static const double _width = 66;
+  static const double _height = 30;
+
+  static const _modes = [FeedMode.globe, FeedMode.classic];
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return Container(
-      height: 30,
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: AppColors.inputSpace,
-        borderRadius: BorderRadius.circular(15),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _FeedModeSide(
-            icon: Assets.icons.globusLined,
-            label: l10n.feedModeNewText,
-            selected: mode == FeedMode.globe,
-            onTap: () => onChanged(FeedMode.globe),
-          ),
-          _FeedModeSide(
-            icon: Assets.icons.postsLined,
-            label: l10n.feedModeClassicText,
-            selected: mode == FeedMode.classic,
-            onTap: () => onChanged(FeedMode.classic),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _FeedModeSide extends StatelessWidget {
-  const _FeedModeSide({
-    required this.icon,
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final SvgGenImage icon;
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: label,
-      child: Tappable.scaled(
-        onTap: selected ? null : onTap,
-        child: AnimatedContainer(
-          duration: 180.ms,
-          width: 30,
-          height: 24,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: selected ? AppColors.white : AppColors.transparent,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: icon.svg(
-            width: 16,
-            height: 16,
-            colorFilter: ColorFilter.mode(
-              selected ? AppColors.black : AppColors.textSecondary,
-              BlendMode.srcIn,
+    // Its own layer: the pill's animation repaints the switch alone, not the
+    // feed's header around it.
+    return RepaintBoundary(
+      child: SizedBox(
+        width: _width,
+        height: _height,
+        child: GlassTabBar.inline(
+          selectedIndex: _modes.indexOf(mode),
+          onTabSelected: (index) {
+            final picked = _modes[index];
+            // The glass bar reports a tap on the side already picked too;
+            // that one must not set the feed again.
+            if (picked != mode) onChanged(picked);
+          },
+          barHeight: _height,
+          iconSize: 16,
+          spacing: 0,
+          tabPadding: EdgeInsets.zero,
+          tabs: [
+            GlassTab(
+              icon: _icon(Assets.icons.globusLined),
+              activeIcon: _icon(Assets.icons.globusFilled),
+              semanticLabel: l10n.feedModeNewText,
             ),
-          ),
+            GlassTab(
+              icon: _icon(Assets.icons.postsLined),
+              activeIcon: _icon(Assets.icons.postsFilled),
+              semanticLabel: l10n.feedModeClassicText,
+            ),
+          ],
         ),
       ),
     );
   }
+
+  static Widget _icon(SvgGenImage icon) => icon.svg(
+    width: 16,
+    height: 16,
+    colorFilter: const ColorFilter.mode(AppColors.white, BlendMode.srcIn),
+  );
 }
 
 /// The bell with a live unread count, styled like the chat badge in the bottom
