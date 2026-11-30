@@ -437,6 +437,14 @@ abstract class PostsBaseRepository {
     required String userId,
   });
 
+  /// Every post by [userId] that has a picked location, as its pin on the
+  /// travel globe, newest first: the same posts in the same order as
+  /// [visitedPointsOf], each with its id and the small copy of its first
+  /// picture (a video's first frame, else the photo's thumbnail, else the
+  /// photo). No picture: null — also for someone else's post whose upload
+  /// hasn't finished (its files are only on their phone).
+  Stream<List<TravelPin>> postPinsOf({required String userId});
+
   /// Returns a real-time stream of the `(lat, lng, name)` of every story by
   /// [userId] that is pinned to a place — one per pin, read from the pins
   /// themselves, so removing one removes its marker. Ignores `expires_at`, so
@@ -1089,6 +1097,48 @@ SELECT * FROM profiles WHERE id = ?
             )
             .toList(),
       );
+
+  @override
+  Stream<List<TravelPin>> postPinsOf({required String userId}) =>
+      _powerSyncRepository
+          .db()
+          .watch(
+            // visitedPointsOf's posts, order and numbers (the globe knows a
+            // pin by its exact lat and lng), with the post's id and picture
+            // (the server's post_thumb). Bad media JSON leaves a pin with no
+            // picture, not a failed query: that would lose every pin.
+            '''
+    SELECT id, location_lat, location_lng, location_name,
+      CASE WHEN json_valid(media) AND ${_postReadySql('posts')} THEN
+        NULLIF(CASE json_extract(media, '\$[0].type')
+          WHEN '__video_media__' THEN json_extract(media, '\$[0].first_frame_url')
+          ELSE COALESCE(
+            NULLIF(json_extract(media, '\$[0].thumb_url'), ''),
+            json_extract(media, '\$[0].url'))
+        END, '')
+      END AS thumb
+    FROM posts
+    WHERE user_id = ?1 AND location_lat IS NOT NULL AND location_lng IS NOT NULL
+      AND ${_visibleAuthorSql('?1')}
+    ORDER BY created_at DESC
+    ''',
+            parameters: [userId],
+          )
+          .map(
+            (result) => [
+              for (final row in result)
+                (
+                  postId: row['id'] as String,
+                  lat: (row['location_lat'] as num).toDouble(),
+                  lng: (row['location_lng'] as num).toDouble(),
+                  name: row['location_name'] as String?,
+                  thumb: switch (row['thumb']) {
+                    final String url => url,
+                    _ => null,
+                  },
+                ),
+            ],
+          );
 
   @override
   Stream<List<({double lat, double lng, String? name})>> storyPointsOf({

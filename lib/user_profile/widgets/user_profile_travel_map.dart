@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:app_ui/app_ui.dart';
+import 'package:flutter/foundation.dart' show listEquals, mapEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:posts_repository/posts_repository.dart';
@@ -10,9 +11,11 @@ import 'package:treepnet/l10n/l10n.dart';
 import 'package:treepnet/map/map.dart';
 import 'package:treepnet/navigation/tab_reselect.dart';
 import 'package:treepnet/navigation/view/nav_bar_inset.dart';
+import 'package:treepnet/user_profile/widgets/profile_photo_globe.dart';
 
 /// Profile tab showing the user's "travel map": every ISO 3166-2 region they
-/// have posted from is highlighted on an interactive globe. Nothing else.
+/// have posted from is highlighted on an interactive globe, each post's
+/// small photo on its pin as on Trends' Maps tab ([ProfilePhotoGlobe]).
 ///
 /// The map fills the tab. It used to be pinned to a fixed height at the top,
 /// which left dead space underneath once the profile header collapsed and the
@@ -22,6 +25,11 @@ class UserProfileTravelMap extends StatefulWidget {
 
   /// Breathing room so the map doesn't touch the panel edges.
   static const _inset = 5.0;
+
+  /// How far down the globe's visible part a grown photo starts, at least:
+  /// below the travel count in its top left corner (a [AppSpacing.sm] down,
+  /// its label and padding about 28 tall), with as much again under it.
+  static const _belowCount = AppSpacing.sm + 28 + AppSpacing.sm;
 
   final String userId;
 
@@ -85,6 +93,9 @@ class _UserProfileTravelMapState extends State<UserProfileTravelMap>
   List<({double lat, double lng, String? name})> _postPoints = const [];
   List<({double lat, double lng, String? name})> _storyPoints = const [];
 
+  /// The posts' pins with their pictures (the photos on the globe).
+  List<TravelPin> _pins = const [];
+
   /// Posts' and stories' pins together. Rebuilt only when one of them
   /// changes, so the globe sees the same list until then and keeps what it
   /// worked out from it.
@@ -115,6 +126,7 @@ class _UserProfileTravelMapState extends State<UserProfileTravelMap>
     _visited = const {};
     _postPoints = const [];
     _storyPoints = const [];
+    _pins = const [];
     _points = const [];
     _subscribe();
   }
@@ -124,34 +136,40 @@ class _UserProfileTravelMapState extends State<UserProfileTravelMap>
     final userId = widget.userId;
     // Errors leave the last data in place, as the StreamBuilders did.
     void ignore(Object _) {}
+    // The queries run again on any change to posts or stories, anyone's:
+    // the same answer again changes nothing (the globe isn't built anew).
     _subscriptions.addAll([
       // Story pins are counted in here too, by the region saved with each pin.
-      posts
-          .visitedRegionCountsOf(userId: userId)
-          .listen(
-            (visited) => setState(() => _visited = visited),
-            onError: ignore,
-          ),
-      posts
-          .visitedPointsOf(userId: userId)
-          .listen(
-            (points) => setState(() {
-              _postPoints = points;
-              _points = [..._postPoints, ..._storyPoints];
-            }),
-            onError: ignore,
-          ),
+      posts.visitedRegionCountsOf(userId: userId).listen((visited) {
+        if (mapEquals(visited, _visited)) return;
+        setState(() => _visited = visited);
+      }, onError: ignore),
+      // The posts' pins, each with its picture: the globe's pins and the
+      // photos on them.
+      posts.postPinsOf(userId: userId).listen((pins) {
+        if (listEquals(pins, _pins)) return;
+        final points = [
+          for (final pin in pins) (lat: pin.lat, lng: pin.lng, name: pin.name),
+        ];
+        setState(() {
+          _pins = pins;
+          // Only a picture changed (an upload finished): the globe keeps
+          // its pins, and what it worked out from them.
+          if (!listEquals(points, _postPoints)) {
+            _postPoints = points;
+            _points = [..._postPoints, ..._storyPoints];
+          }
+        });
+      }, onError: ignore),
       // Story locations also drop a pin — and they persist here even after
       // the 24h story has expired.
-      posts
-          .storyPointsOf(userId: userId)
-          .listen(
-            (points) => setState(() {
-              _storyPoints = points;
-              _points = [..._postPoints, ..._storyPoints];
-            }),
-            onError: ignore,
-          ),
+      posts.storyPointsOf(userId: userId).listen((points) {
+        if (listEquals(points, _storyPoints)) return;
+        setState(() {
+          _storyPoints = points;
+          _points = [..._postPoints, ..._storyPoints];
+        });
+      }, onError: ignore),
     ]);
   }
 
@@ -193,12 +211,14 @@ class _UserProfileTravelMapState extends State<UserProfileTravelMap>
   }
 
   Widget _globe(BuildContext context) {
-    return GlobeView(
+    return ProfilePhotoGlobe(
+      userId: widget.userId,
       controller: _globeController,
       visitedCounts: _visited,
       points: _points,
+      pins: _pins,
       viewerId: context.read<AppBloc>().state.user.id,
-      faceTravels: true,
+      grownTop: UserProfileTravelMap._belowCount,
       padding: EdgeInsets.only(
         top: math.max(0, _overlap - UserProfileTravelMap._inset),
         // The floating bottom bar covers the bottom of the tab.

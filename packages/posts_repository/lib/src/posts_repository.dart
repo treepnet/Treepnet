@@ -99,6 +99,12 @@ class PostsRepository implements PostsBaseRepository {
     required String userId,
   }) => _databaseClient.visitedPointsOf(userId: userId);
 
+  /// Every post by [userId] that has a picked location, as its pin with its
+  /// small picture, newest first (the travel globe's photos on their pins).
+  @override
+  Stream<List<TravelPin>> postPinsOf({required String userId}) =>
+      _databaseClient.postPinsOf(userId: userId);
+
   @override
   Stream<List<({double lat, double lng, String? name})>> storyPointsOf({
     required String userId,
