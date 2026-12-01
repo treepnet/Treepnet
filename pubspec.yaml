@@ -10,7 +10,7 @@ environment:
 dependencies:
   geolocator: ^14.1.2
   exif: ^3.3.0
-  animations: ^2.0.11
+  animations: ^3.0.0
   # 7.x: UIScene support (7.1+ needs Android Gradle Plugin 9).
   app_links: ^7.2.2
   # Android deferred deep link: reads the Play Store install referrer so an
