@@ -27,4 +27,4 @@ dev_dependencies:
     sdk: flutter
   mocktail: ^1.0.4
   sqlite_async: ^0.14.8
-  very_good_analysis: ^9.0.0
+  very_good_analysis: ^11.1.0
