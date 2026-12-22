@@ -56,11 +56,20 @@ Future<void> bootstrap(
   required AppFlavor appFlavor,
 }) async {
   FlutterError.onError = (details) {
-    logE(details.exceptionAsString(), stackTrace: details.stack);
+    // The widget behind it and where our code makes it (debug builds), as
+    // Flutter's own report would say: an overflow alone says neither.
+    final widget = errorWidgetOf(details);
+    logE(
+      widget == null
+          ? details.exceptionAsString()
+          : '${details.exceptionAsString()}\nWidget: $widget',
+      stackTrace: details.stack,
+    );
     CrashReporter.instance.report(
       details.exception,
       details.stack,
       kind: 'flutter',
+      widget: widget,
     );
   };
 

@@ -110,12 +110,25 @@ class CrashReporter {
   /// `flutter | zone | bloc | manual`. Fire-and-forget: it returns immediately
   /// and never throws, so callers can add it beside their existing handling
   /// without a try/catch of their own.
-  void report(Object error, StackTrace? stack, {required String kind}) {
+  ///
+  /// [widget]: a Flutter error's widget and where the app makes it (see
+  /// [errorWidgetOf]), on a line of its own under the message.
+  void report(
+    Object error,
+    StackTrace? stack, {
+    required String kind,
+    String? widget,
+  }) {
     // The whole body is guarded: the reporter must never become the crash.
-    unawaited(_report(error, stack, kind));
+    unawaited(_report(error, stack, kind, widget));
   }
 
-  Future<void> _report(Object error, StackTrace? stack, String kind) async {
+  Future<void> _report(
+    Object error,
+    StackTrace? stack,
+    String kind,
+    String? widget,
+  ) async {
     try {
       // Send the full error message and the full stack — the backend splits a
       // long report across several Telegram messages so nothing is lost. Only a
@@ -129,22 +142,23 @@ class CrashReporter {
       if (_isExpected(error, message)) return;
 
       final frames = _allFrames(stack, maxChars: 8000);
+      // The same message from another widget is another bug: not a repeat.
       final signature =
-          '$kind|${_truncate(message, 120)}|${frames.isEmpty ? '' : frames.first}';
+          '$kind|${_truncate(message, 120)}|${widget ?? ''}|${frames.isEmpty ? '' : frames.first}';
 
       final now = DateTime.now();
       if (_isDuplicate(signature, now) || _isRateLimited(now)) return;
 
       final payload = _buildPayload(
         kind: kind,
-        message: message,
+        message: widget == null ? message : '$message\nWidget: $widget',
         stack: frames.join('\n'),
         signature: signature,
         ts: now.toUtc().toIso8601String(),
       );
 
       if (kDebugMode) {
-        debugPrint('CrashReporter[$kind]: $message');
+        debugPrint('CrashReporter[$kind]: ${payload['message']}');
       }
 
       await _send(payload);
@@ -362,6 +376,43 @@ class CrashReporter {
   @visibleForTesting
   bool get isInitialised => _initialised;
 }
+
+/// The widget behind a Flutter error and where the app's code makes it, as
+/// Flutter's own console report names it ("The relevant error-causing widget
+/// was"): `Row lib/feed/new_feed/post_pin_card.dart:642:14`. Null where it
+/// can't tell: a release build (it tracks no widget's place) or an error with
+/// no widget of the app's behind it. Never throws.
+String? errorWidgetOf(FlutterErrorDetails details) {
+  final collect = details.informationCollector;
+  if (!kDebugMode || collect == null) return null;
+  try {
+    var nodes = collect();
+    // As Flutter's report does: the widgets library turns the error's
+    // creator (a render object's or an element's) into its widget and place.
+    for (final transform in FlutterErrorDetails.propertiesTransformers) {
+      nodes = transform(nodes);
+    }
+    for (final node in nodes) {
+      if (node.name != 'The relevant error-causing widget was') continue;
+      // `Row Row:file:///…/lib/x.dart:642:14`: the widget, then its
+      // constructor's name and place.
+      final widget = node.getChildren().firstOrNull?.toDescription().trim();
+      if (widget == null || widget.isEmpty) return null;
+      final place = _widgetPlace.firstMatch(widget);
+      return place == null ? widget : '${place[1]} ${place[2]}';
+    }
+  } catch (_) {
+    // Best-effort: the report goes without it.
+  }
+  return null;
+}
+
+/// A widget (group 1) and its place (group 2): its file from the project's
+/// folder on — `file:///…/lib/x.dart` is `lib/x.dart`, a local package's
+/// `packages/…` — then its line and column; its constructor's name dropped.
+final _widgetPlace = RegExp(
+  r'^(.+?) (?:[^\s:/]+:)?(?:\S*?/)??((?:lib|packages|test)/\S+)$',
+);
 
 /// Tracks the top-most route name so a report can say which screen the user was
 /// on. Reads `route.settings.name`; unnamed routes leave it unchanged.
