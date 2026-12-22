@@ -10,6 +10,7 @@ import 'package:posts_repository/posts_repository.dart';
 import 'package:powersync_repository/powersync_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:treepnet/app/app.dart';
+import 'package:treepnet/app/features/app_features.dart';
 import 'package:treepnet/app/services/media_upload_queue.dart';
 import 'package:treepnet/feed/feed.dart';
 import 'package:treepnet/feed/feed_mode.dart';
@@ -46,6 +47,8 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     FeedModeStore.mode.value = FeedMode.classic;
+    AppFeatures.off.value = const {};
+    addTearDown(() => AppFeatures.off.value = const {});
     app = _MockAppBloc();
     feed = _MockFeedBloc();
     powerSync = _MockPowerSync();
@@ -89,11 +92,13 @@ void main() {
             RepositoryProvider<PostsRepository>.value(value: posts),
             RepositoryProvider<MediaUploadQueue>.value(value: uploads),
           ],
-          child: const MaterialApp(
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            locale: Locale('en'),
-            home: FeedView(),
+          child: AppFeaturesScope(
+            child: const MaterialApp(
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              locale: Locale('en'),
+              home: FeedView(),
+            ),
           ),
         ),
       ),
@@ -184,6 +189,40 @@ void main() {
     // Asked once, for the user.
     verify(() => users.followingsCountOf(userId: 'me')).called(1);
     await settle(tester);
+  });
+
+  testWidgets('the usual feed switched off: the new one alone, no switch; '
+      'the usual one never built', (tester) async {
+    // The usual feed picked before.
+    AppFeatures.off.value = {AppFeature.classicFeed};
+    await pump(tester);
+    expect(built(tester), [true]);
+    expect(globeMode(tester).onScreen?.value, isTrue);
+    expect(find.byType(FeedModeSwitch), findsNothing);
+    // A pick of the usual feed (kept from before) changes nothing.
+    FeedModeStore.mode.value = FeedMode.globe;
+    FeedModeStore.mode.value = FeedMode.classic;
+    await settle(tester);
+    expect(built(tester), [true]);
+  });
+
+  testWidgets('switched off while the usual feed is open: it goes, the new '
+      'one shows; on again, back to the one picked', (tester) async {
+    await pump(tester);
+    expect(built(tester), [false]);
+    expect(find.byType(FeedModeSwitch), findsOneWidget);
+
+    AppFeatures.off.value = {AppFeature.classicFeed};
+    await settle(tester);
+    expect(built(tester), [true], reason: 'the usual feed dropped');
+    expect(globeMode(tester).onScreen?.value, isTrue);
+    expect(find.byType(FeedModeSwitch), findsNothing);
+
+    AppFeatures.off.value = const {};
+    await settle(tester);
+    expect(built(tester), [false, true]);
+    expect(globeMode(tester).onScreen?.value, isFalse);
+    expect(find.byType(FeedModeSwitch), findsOneWidget);
   });
 
   test('the feed picked before, read at start-up', () async {

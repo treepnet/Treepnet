@@ -18,6 +18,10 @@ enum AppFeature {
   /// Saving profiles (Save in a profile's menu) and the saved profiles list.
   /// With [savedPosts] also off, Settings has no Saved.
   savedProfiles,
+
+  /// The usual feed: off, Home is the new (globe) feed alone, with no switch
+  /// between the two, and the usual one is never built.
+  classicFeed,
 }
 
 /// Which [AppFeature]s are off: on until the server says otherwise, then as

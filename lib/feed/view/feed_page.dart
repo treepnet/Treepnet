@@ -15,6 +15,7 @@ import 'package:treepnet/feed/feed.dart';
 import 'package:treepnet/feed/post/post.dart';
 import 'package:treepnet/feed/post/video/widgets/video_player_inherited_widget.dart';
 import 'package:treepnet/app/app.dart';
+import 'package:treepnet/app/features/app_features.dart';
 import 'package:treepnet/app/services/media_upload_queue.dart';
 import 'package:treepnet/l10n/l10n.dart';
 import 'package:treepnet/stories/stories.dart';
@@ -76,7 +77,13 @@ class _FeedViewState extends State<FeedView> {
 
   /// The usual feed or the new one, on the Posts tab (the switch at the top
   /// left; kept on the phone).
-  FeedMode _mode = FeedModeStore.mode.value;
+  FeedMode _mode = _wanted;
+
+  /// The feed to show: the one picked, or the new one alone while the usual
+  /// one is switched off (AppFeatures; the pick is kept for when it is on).
+  static FeedMode get _wanted => AppFeatures.isOn(AppFeature.classicFeed)
+      ? FeedModeStore.mode.value
+      : FeedMode.globe;
 
   /// The new feed's list (the usual one's is [_nestedScrollController]).
   final _globeScrollController = ScrollController();
@@ -100,8 +107,13 @@ class _FeedViewState extends State<FeedView> {
       !controller.hasClients || controller.offset <= 48;
 
   void _onModeChanged() {
-    final mode = FeedModeStore.mode.value;
-    if (!mounted || mode == _mode) return;
+    if (!mounted) return;
+    // Switched off, the usual feed goes, and with it all it was doing.
+    if (_classicBuilt && !AppFeatures.isOn(AppFeature.classicFeed)) {
+      setState(() => _classicBuilt = false);
+    }
+    final mode = _wanted;
+    if (mode == _mode) return;
     setState(() {
       _mode = mode;
       _classicBuilt |= mode == FeedMode.classic;
@@ -122,6 +134,7 @@ class _FeedViewState extends State<FeedView> {
         ..modeChanged(classic: _mode == FeedMode.classic);
     }
     FeedModeStore.mode.addListener(_onModeChanged);
+    AppFeatures.off.addListener(_onModeChanged);
     unawaited(FeedModeStore.load());
     context.read<FeedBloc>().add(const FeedPageRequested(page: 0));
     unawaited(_refetchWhenFirstSyncLands());
@@ -184,6 +197,7 @@ class _FeedViewState extends State<FeedView> {
   void dispose() {
     _syncSub?.cancel();
     FeedModeStore.mode.removeListener(_onModeChanged);
+    AppFeatures.off.removeListener(_onModeChanged);
     _videoGate?.dispose();
     FeedPageController()
       ..detach(_nestedScrollController)
@@ -197,6 +211,8 @@ class _FeedViewState extends State<FeedView> {
 
   @override
   Widget build(BuildContext context) {
+    // No switch between the feeds while the usual one is switched off.
+    final classic = AppFeatures.isOnIn(context, AppFeature.classicFeed);
     return AppScaffold(
       releaseFocus: true,
       body: Column(
@@ -204,7 +220,9 @@ class _FeedViewState extends State<FeedView> {
           FeedTopBar(
             currentTab: _tab,
             feedMode: _mode,
-            onFeedModeChanged: (mode) => unawaited(FeedModeStore.set(mode)),
+            onFeedModeChanged: classic
+                ? (mode) => unawaited(FeedModeStore.set(mode))
+                : null,
             onTabChanged: (tab) {
               if (tab == _tab) return;
               _tabController.animateToPage(
