@@ -11,6 +11,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:treepnet/app/features/app_features.dart';
 import 'package:treepnet/map/geo_regions.dart';
 import 'package:treepnet/map/geo_point.dart';
 import 'package:treepnet/map/map_style.dart';
@@ -1291,7 +1292,10 @@ class _GlobeViewState extends State<GlobeView>
     // whatever it holds now. New posts/stories later push the count higher
     // and the pin goes white again.
     // Every globe showing it dims it at once (they share the store).
-    _seen?.opened(hit.key, scene.pinCounts[hit.key] ?? 1);
+    // Switched off (seenPins), pins stay white and none is marked seen.
+    if (AppFeatures.isOn(AppFeature.seenPins)) {
+      _seen?.opened(hit.key, scene.pinCounts[hit.key] ?? 1);
+    }
   }
 
   // --- pin seen-state -------------------------------------------------------------
@@ -1340,9 +1344,12 @@ class _GlobeViewState extends State<GlobeView>
       Localizations.localeOf(context).languageCode,
       DefaultTextStyle.of(context).style.fontFamily,
     );
-    // Only the old flat map dims opened pins; the picker's pins never change colour.
+    // Only the old flat map dims opened pins; the picker's pins never change
+    // colour. Nor any, the switch off (seenPins): all white.
     var seen = const <String>{};
-    final store = _seen;
+    final store = AppFeatures.isOnIn(context, AppFeature.seenPins)
+        ? _seen
+        : null;
     if (store != null) {
       if (!identical(_seededScene, scene)) {
         _seededScene = scene;

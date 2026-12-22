@@ -37,6 +37,10 @@ enum AppFeature {
   /// profile shows its globe alone, in the tabs' room as well, and the grid
   /// is never built (nor its posts read).
   profileGrid,
+
+  /// The globes' pins going dark once opened (seen). Off, every pin stays
+  /// white, opened or not, and none is marked seen.
+  seenPins,
 }
 
 /// Which [AppFeature]s are off: on until the server says otherwise, then as
