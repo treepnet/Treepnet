@@ -2,7 +2,9 @@ import 'package:app_ui/app_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:treepnet/feed/widgets/top_bar_tab.dart';
 import 'package:treepnet/l10n/l10n.dart';
+import 'package:treepnet/search/search.dart';
 import 'package:treepnet/timeline/widgets/timeline_search_button.dart';
+import 'package:treepnet/timeline/widgets/trends_globe_view.dart';
 
 /// Trends' header, as the feed's: two centred tabs — Maps (posts on their
 /// authors' globes) and Posts (the grid) — the shown one underlined, and the
@@ -58,6 +60,28 @@ class TrendsTopBar extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// The header of Trends as one globe ([TrendsGlobeView]): the search
+/// field, as Trends had it before its tabs; a tap on it opens the search.
+class TrendsGlobeTopBar extends StatelessWidget {
+  const TrendsGlobeTopBar({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.sm,
+          AppSpacing.lg,
+          AppSpacing.sm,
+        ),
+        child: SearchInputField(active: true, readOnly: true),
       ),
     );
   }

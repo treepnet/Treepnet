@@ -34,6 +34,8 @@ class PostPinCard extends StatelessWidget {
     this.onShareTap,
     this.onCommentsTap,
     this.onSaveTap,
+    this.showAuthor = false,
+    this.onAuthorTap,
     super.key,
   });
 
@@ -66,6 +68,11 @@ class PostPinCard extends StatelessWidget {
   final VoidCallback? onShareTap;
   final VoidCallback? onCommentsTap;
   final VoidCallback? onSaveTap;
+
+  /// Grown: whose post it is, over the top of its photo (Trends' globe,
+  /// where the posts are anyone's); a tap on it is [onAuthorTap].
+  final bool showAuthor;
+  final VoidCallback? onAuthorTap;
 
   /// Behind the buttons: the grey of the feed switch's pill.
   static const Color footerColor = AppColors.inputSpace;
@@ -209,6 +216,19 @@ class PostPinCard extends StatelessWidget {
                             shouldPlay: !videoPaused,
                           ),
                         ),
+                      if (showAuthor && big && block.author.username.isNotEmpty)
+                        Positioned(
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          child: Opacity(
+                            opacity: t.clamp(0.0, 1.0),
+                            child: _Author(
+                              author: block.author,
+                              onTap: onAuthorTap,
+                            ),
+                          ),
+                        ),
                       if (heart case final heart?)
                         LikeAnimatedIcon(controller: heart),
                     ],
@@ -273,6 +293,68 @@ class PostPinCard extends StatelessWidget {
                   ),
                 ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Whose a grown card's post is: their avatar and name over the top of the
+/// photo, on a shade so they read over any photo.
+class _Author extends StatelessWidget {
+  const _Author({required this.author, this.onTap});
+
+  final PostAuthor author;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0x99000000), Color(0x00000000)],
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          AppSpacing.md,
+          AppSpacing.md,
+          AppSpacing.xlg,
+        ),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: GestureDetector(
+            key: const ValueKey('pinCardAuthor'),
+            behavior: HitTestBehavior.opaque,
+            onTap: onTap,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                UserProfileAvatar(
+                  userId: author.id,
+                  avatarUrl: author.avatarUrl,
+                  radius: 16,
+                  isLarge: false,
+                  enableBorder: false,
+                ),
+                const Gap.h(AppSpacing.sm),
+                Flexible(
+                  child: Text(
+                    author.username,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.bodyLarge?.copyWith(
+                      fontWeight: AppFontWeight.semiBold,
+                      color: AppColors.white,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

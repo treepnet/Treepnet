@@ -8,6 +8,7 @@ import 'package:database_client/src/post_removal.dart';
 import 'package:database_client/src/post_stats.dart';
 import 'package:database_client/src/server_snapshots.dart';
 import 'package:database_client/src/travel_map.dart';
+import 'package:database_client/src/trends_globe.dart';
 import 'package:powersync_repository/powersync_repository.dart';
 import 'package:shared/shared.dart';
 import 'package:user_repository/user_repository.dart';
@@ -434,6 +435,12 @@ abstract class PostsBaseRepository {
     required String userId,
     bool fresh = false,
   });
+
+  /// Trends' globe from the server: every post the user may see that has
+  /// a spot, the most popular first (as Trends ranks them), with its photo
+  /// and whose it is; and the regions, by how many of those posts are
+  /// there. Not kept: each call asks the server.
+  Future<TrendsGlobe> trendsGlobe();
 
   /// Returns a real-time stream of the exact `(lat, lng)` of every post by
   /// [userId] that has a picked location — one marker per post on the map.
@@ -1079,6 +1086,15 @@ SELECT * FROM profiles WHERE id = ?
       if (kept != null) return kept;
       rethrow;
     }
+  }
+
+  @override
+  Future<TrendsGlobe> trendsGlobe() async {
+    final rows = await _powerSyncRepository.postgrest().rpc<List<dynamic>>(
+      'trends_globe',
+    );
+    final row = rows.whereType<Map<String, dynamic>>().firstOrNull;
+    return row == null ? TrendsGlobe.empty : TrendsGlobe.fromRow(row);
   }
 
   @override

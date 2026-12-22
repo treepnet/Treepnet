@@ -11,6 +11,8 @@ export 'package:database_client/database_client.dart'
         PostsPageIncomplete,
         SyncScope,
         TravelMap,
-        TravelPin;
+        TravelPin,
+        TrendsGlobe,
+        TrendsPin;
 
 export 'src/posts_repository.dart';

@@ -127,6 +127,9 @@ class PostsRepository implements PostsBaseRepository {
     bool fresh = false,
   }) => _databaseClient.travelMapOf(userId: userId, fresh: fresh);
 
+  @override
+  Future<TrendsGlobe> trendsGlobe() => _databaseClient.trendsGlobe();
+
   /// Replaces the user's marked regions.
   Future<void> setVisitedRegions({
     required String userId,

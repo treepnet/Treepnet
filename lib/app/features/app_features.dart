@@ -28,6 +28,10 @@ enum AppFeature {
   /// story cards in chats, the archive. Off, none shows and none of their
   /// work runs (stories waiting to upload wait).
   stories,
+
+  /// Trends as one globe of everyone's posts. Off, Trends is as it was
+  /// before (its Maps and Posts tabs), and the globe is never built.
+  newTrends,
 }
 
 /// Which [AppFeature]s are off: on until the server says otherwise, then as

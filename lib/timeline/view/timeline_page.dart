@@ -5,6 +5,7 @@ import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:treepnet/app/features/app_features.dart';
 import 'package:treepnet/feed/post/post.dart';
 import 'package:treepnet/feed/widgets/widgets.dart';
 import 'package:treepnet/feed/post/video/video.dart';
@@ -26,6 +27,19 @@ class TimelinePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Trends as one globe of everyone's posts; switched off, Trends as it
+    // was (its Maps and Posts tabs), and the globe never built.
+    if (AppFeatures.isOnIn(context, AppFeature.newTrends)) {
+      return const AppScaffold(
+        releaseFocus: true,
+        body: Column(
+          children: [
+            TrendsGlobeTopBar(),
+            Expanded(child: TrendsGlobeView()),
+          ],
+        ),
+      );
+    }
     return BlocProvider(
       create: (context) =>
           TimelineBloc(postsRepository: context.read<PostsRepository>())
