@@ -162,7 +162,8 @@ class _PostLargeViewState extends State<PostLargeView> {
     );
     // The new feed and Trends' Maps tab: the author's globe, facing the
     // post's place, in place of the photos, the post's buttons on its card.
-    final globeMode = FeedGlobeMode.maybeOf(context);
+    // Built again when its style changes (see FeedGlobeMode.of).
+    final globeMode = FeedGlobeMode.of(context);
     final globe = globeMode != null;
 
     return PostLarge(

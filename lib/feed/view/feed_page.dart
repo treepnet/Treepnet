@@ -14,6 +14,7 @@ import 'package:powersync_repository/powersync_repository.dart'
 import 'package:treepnet/feed/feed.dart';
 import 'package:treepnet/feed/post/post.dart';
 import 'package:treepnet/feed/post/video/widgets/video_player_inherited_widget.dart';
+import 'package:treepnet/app/app.dart';
 import 'package:treepnet/app/services/media_upload_queue.dart';
 import 'package:treepnet/l10n/l10n.dart';
 import 'package:treepnet/stories/stories.dart';
@@ -26,6 +27,7 @@ import 'package:shared/shared.dart';
 import 'package:sliver_tools/sliver_tools.dart';
 import 'package:stories_repository/stories_repository.dart';
 import 'package:treepnet/navigation/view/nav_bar_inset.dart';
+import 'package:user_repository/user_repository.dart';
 
 class FeedPage extends StatelessWidget {
   const FeedPage({super.key});
@@ -469,22 +471,38 @@ class _FeedBodyState extends State<FeedBody> {
   /// The new feed's list, telling its posts how tall it shows (a post too
   /// tall for it gets a shorter globe, its arrows on screen) and when the
   /// upload banner over its first post comes or goes. Built once: a new
-  /// height reaches only the globes.
+  /// height, or a new look, reaches only the posts.
   Widget _globeList() {
     final list = _feedScrollView();
     final uploads = context.read<MediaUploadQueue>().status;
-    return LayoutBuilder(
-      builder: (context, constraints) => FeedGlobeMode(
-        onScreen: widget.onScreen,
-        // What the floating bar leaves of it: a post's arrows (the list's
-        // only way on) must stay above the bar.
-        viewportHeight:
-            _viewport.of(context, constraints) - NavBarInset.of(context),
-        aboveFirstPost: uploads,
-        child: list,
+    return StreamBuilder<FeedGlobeStyle>(
+      stream: _globeStyle,
+      initialData: FeedGlobeStyle.card,
+      builder: (context, style) => LayoutBuilder(
+        builder: (context, constraints) => FeedGlobeMode(
+          style: style.data ?? FeedGlobeStyle.card,
+          onScreen: widget.onScreen,
+          // What the floating bar leaves of it: a post's arrows (the list's
+          // only way on) must stay above the bar.
+          viewportHeight:
+              _viewport.of(context, constraints) - NavBarInset.of(context),
+          aboveFirstPost: uploads,
+          child: list,
+        ),
       ),
     );
   }
+
+  /// The new feed's look: while the user follows no one (all it has is
+  /// other people's posts), Trends' — each post's author's posts all as
+  /// small photos on their pins, none in front; once they follow someone,
+  /// each post as its card in front of the rest. Opened once (the phone's
+  /// watch takes one listener).
+  late final Stream<FeedGlobeStyle> _globeStyle = context
+      .read<UserRepository>()
+      .followingsCountOf(userId: context.read<AppBloc>().state.user.id)
+      .map(FeedGlobeStyle.forFollowings)
+      .distinct();
 
   final _viewport = GlobeListHeight();
 

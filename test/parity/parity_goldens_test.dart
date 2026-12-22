@@ -21,6 +21,8 @@ import 'package:stories_repository/stories_repository.dart';
 import 'package:treepnet/app/app.dart';
 import 'package:treepnet/feed/feed_mode.dart';
 import 'package:treepnet/feed/new_feed/feed_post_globe.dart';
+import 'package:treepnet/feed/new_feed/feed_post_line.dart';
+import 'package:treepnet/feed/new_feed/post_pin_card.dart';
 import 'package:treepnet/feed/post/post.dart' show PostView;
 import 'package:treepnet/feed/widgets/feed_top_bar.dart';
 import 'package:treepnet/l10n/l10n.dart';
@@ -376,6 +378,46 @@ void main() {
         await golden(tester, 'post_trends_${dark ? 'dark' : 'light'}');
       });
     }
+
+    testWidgets("the new feed turned Trends' (no one followed) and back: "
+        'the post as it goes', (tester) async {
+      final style = ValueNotifier(FeedGlobeStyle.card);
+      addTearDown(style.dispose);
+      await pump(
+        tester,
+        list(width: 440, [
+          // The post the same widget throughout: only the style tells it.
+          ValueListenableBuilder(
+            valueListenable: style,
+            builder: (context, style, post) =>
+                FeedGlobeMode(style: style, child: post!),
+            child: PostView(
+              block: _post('post-1', caption: _long),
+              postIndex: 1,
+            ),
+          ),
+        ]),
+      );
+      await settle(tester);
+      FeedGlobeMode line() =>
+          tester.widget<FeedPostLine>(find.byType(FeedPostLine)).mode;
+      Finder card({required bool photoOnly}) => find.byWidgetPredicate(
+        (w) => w is PostPinCard && w.photoOnly == photoOnly,
+      );
+      expect(line().style, FeedGlobeStyle.card);
+      expect(card(photoOnly: false), findsOneWidget);
+
+      style.value = FeedGlobeStyle.photos;
+      await settle(tester);
+      expect(line().style, FeedGlobeStyle.photos);
+      expect(card(photoOnly: false), findsNothing);
+      expect(card(photoOnly: true), findsOneWidget);
+
+      style.value = FeedGlobeStyle.card;
+      await settle(tester);
+      expect(line().style, FeedGlobeStyle.card);
+      expect(card(photoOnly: false), findsOneWidget);
+    });
 
     for (final dark in [true, false]) {
       testWidgets('the usual feed (${dark ? 'dark' : 'light'})', (

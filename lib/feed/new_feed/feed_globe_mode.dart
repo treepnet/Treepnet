@@ -22,6 +22,11 @@ enum FeedGlobeStyle {
   /// The post's country and city on its globe, in the bottom left corner.
   bool get showPlace => this == card;
 
+  /// The new feed's style for someone following [count] people: Trends'
+  /// while they follow no one (the feed is then other people's posts alone),
+  /// else each post's card.
+  static FeedGlobeStyle forFollowings(int count) => count == 0 ? photos : card;
+
   /// The post's description beside the arrows under the globe, and its time.
   bool get showCaption => this == card;
 }
@@ -61,9 +66,16 @@ class FeedGlobeMode extends InheritedWidget {
   bool get showPlace => style.showPlace;
   bool get showCaption => style.showCaption;
 
-  /// The mode [context] is in, if any. Read once: a list keeps its mode.
+  /// The mode [context] is in, if any, read once: for whether there is one
+  /// (a list keeps it) and what stays. Its [style] can change (the new feed
+  /// follows whether the user follows anyone): see [of].
   static FeedGlobeMode? maybeOf(BuildContext context) =>
       context.getInheritedWidgetOfExactType<FeedGlobeMode>();
+
+  /// The mode [context] is in, if any; [context] is built again when it
+  /// changes (its [style] among others).
+  static FeedGlobeMode? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<FeedGlobeMode>();
 
   /// The [viewportHeight] of the list [context] is in; [context] is built
   /// again when it changes.

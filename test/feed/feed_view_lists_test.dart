@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter/material.dart';
@@ -67,6 +69,10 @@ void main() {
       () => users.unreadNotificationsCount(userId: any(named: 'userId')),
     ).thenAnswer((_) => Stream.value(0));
     when(() => uploads.status).thenReturn(ValueNotifier(null));
+    // Following someone: the new feed's cards.
+    when(
+      () => users.followingsCountOf(userId: any(named: 'userId')),
+    ).thenAnswer((_) => Stream.value(1));
   });
 
   Future<void> pump(WidgetTester tester) async {
@@ -148,6 +154,35 @@ void main() {
     await pump(tester);
     expect(built(tester), [true]);
     expect(globeMode(tester).onScreen?.value, isTrue);
+    await settle(tester);
+  });
+
+  testWidgets("following no one: the new feed looks as Trends' Maps; it "
+      'turns to cards on the first follow, and back', (tester) async {
+    final followings = StreamController<int>();
+    addTearDown(followings.close);
+    when(
+      () => users.followingsCountOf(userId: 'me'),
+    ).thenAnswer((_) => followings.stream);
+    FeedModeStore.mode.value = FeedMode.globe;
+    await pump(tester);
+    // Not known yet: the cards, as ever.
+    expect(globeMode(tester).style, FeedGlobeStyle.card);
+    followings.add(0);
+    await tester.pump();
+    expect(globeMode(tester).style, FeedGlobeStyle.photos);
+    followings.add(1);
+    await tester.pump();
+    expect(globeMode(tester).style, FeedGlobeStyle.card);
+    followings.add(3);
+    await tester.pump();
+    expect(globeMode(tester).style, FeedGlobeStyle.card);
+    // Unfollowed the last one.
+    followings.add(0);
+    await tester.pump();
+    expect(globeMode(tester).style, FeedGlobeStyle.photos);
+    // Asked once, for the user.
+    verify(() => users.followingsCountOf(userId: 'me')).called(1);
     await settle(tester);
   });
 
