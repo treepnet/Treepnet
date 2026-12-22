@@ -52,28 +52,38 @@ class PrivacyPage extends StatelessWidget {
                       color: AppColors.divider,
                     ),
                   ),
-                  child: SwitchListTile(
-                    value: isPrivate,
-                    onChanged: snapshot.hasData
-                        ? (value) => repo.updatePrivacy(
-                            userId: userId,
-                            isPrivate: value,
-                          )
-                        : null,
-                    secondary: Icon(
-                      Icons.lock_outline,
-                      color: context.colorScheme.onSurface,
-                    ),
-                    title: Text(
-                      context.l10n.privateAccountText,
-                      style: context.textTheme.titleMedium?.copyWith(
+                  // The switch's ink needs a Material of its own: on the
+                  // card's colour it would be hidden (Flutter's debug check
+                  // reports it). Clipped to the card's corners.
+                  child: Material(
+                    type: MaterialType.transparency,
+                    borderRadius: BorderRadius.circular(16),
+                    clipBehavior: Clip.antiAlias,
+                    child: SwitchListTile(
+                      value: isPrivate,
+                      onChanged: snapshot.hasData
+                          ? (value) => repo.updatePrivacy(
+                              userId: userId,
+                              isPrivate: value,
+                            )
+                          : null,
+                      secondary: Icon(
+                        Icons.lock_outline,
                         color: context.colorScheme.onSurface,
-                        fontWeight: FontWeight.w600,
                       ),
-                    ),
-                    subtitle: Text(
-                      context.l10n.privateAccountDescriptionText,
-                      style: context.textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
+                      title: Text(
+                        context.l10n.privateAccountText,
+                        style: context.textTheme.titleMedium?.copyWith(
+                          color: context.colorScheme.onSurface,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      subtitle: Text(
+                        context.l10n.privateAccountDescriptionText,
+                        style: context.textTheme.bodyMedium?.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
                     ),
                   ),
                 ),
