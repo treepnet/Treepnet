@@ -457,10 +457,15 @@ class _PhotosState extends State<_Photos> {
             child: Opacity(
               opacity: widget.dots,
               child: Center(
-                child: ValueListenableBuilder<int>(
-                  valueListenable: _page,
-                  builder: (context, page, _) =>
-                      _Dots(count: count, active: page),
+                // Many: smaller, never wider than the card (still narrow as
+                // it starts to grow).
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: ValueListenableBuilder<int>(
+                    valueListenable: _page,
+                    builder: (context, page, _) =>
+                        _Dots(count: count, active: page),
+                  ),
                 ),
               ),
             ),

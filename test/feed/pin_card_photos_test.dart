@@ -118,6 +118,40 @@ void main() {
     expect(_dots, findsNothing);
   });
 
+  testWidgets('just starting to grow (still narrow): the dots of a post of '
+      'many photos stay inside the card', (tester) async {
+    // Its first frames: a little over the small photo (about 74 wide).
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Center(
+          child: SizedBox(
+            width: 90,
+            height: 100,
+            child: PostPinCard(
+              block: _post(10),
+              isLiked: false,
+              isBookmarked: false,
+              likesCount: 0,
+              commentsCount: 0,
+              grown: 0.05,
+              big: true,
+              photoOnly: true,
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(
+      find.descendant(of: _dots, matching: find.byType(Container)),
+      findsNWidgets(10),
+    );
+    final card = tester.getRect(find.byType(PostPinCard));
+    final dots = tester.getRect(_dots);
+    expect(dots.left, greaterThanOrEqualTo(card.left));
+    expect(dots.right, lessThanOrEqualTo(card.right));
+  });
+
   testWidgets("small pin photos (others' posts): the mark for several", (
     tester,
   ) async {
