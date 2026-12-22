@@ -341,6 +341,8 @@ class _TrendsGlobeViewState extends State<TrendsGlobeView>
                 showButtons: false,
                 borderRadius: 0,
                 padding: EdgeInsets.only(bottom: below),
+                // A whole page of it: stars round it, so it is not empty.
+                starry: true,
               ),
             ),
             Positioned.fill(

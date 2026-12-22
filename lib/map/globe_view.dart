@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
+import 'dart:ui' as ui show Picture, PictureRecorder;
 
 import 'package:app_ui/app_ui.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, setEquals;
@@ -68,6 +69,7 @@ class GlobeView extends StatefulWidget {
     this.claimTap,
     this.borderRadius = 16,
     this.padding = EdgeInsets.zero,
+    this.starry = false,
     super.key,
   });
 
@@ -131,6 +133,11 @@ class GlobeView extends StatefulWidget {
   final bool Function(Offset at)? claimTap;
 
   final double borderRadius;
+
+  /// Stars round the globe (Trends', which fills a whole page): faint ones
+  /// on its grey ground that drift a little as the globe turns, so the space
+  /// round it isn't empty. Without it, the plain ground.
+  final bool starry;
 
   /// Parts of the globe's area that something else covers (the profile's
   /// pinned bar and tabs sit over the top of its tab). The globe is sized
@@ -449,6 +456,78 @@ double _stepFor(double ppd) {
     if (s * ppd <= 2.5) return s;
   }
   return _steps.last;
+}
+
+/// The stars behind the globe ([GlobeView.starry]), on its grey ground (the
+/// app's): tiny dots, most white, some a little blue or warm, the brightest
+/// with a faint halo, repeated in tiles. They drift as the globe turns, a
+/// pixel a degree, and wrap round with it (a whole turn is a whole number of
+/// tiles).
+class _NightSky extends CustomPainter {
+  _NightSky({required this.camera}) : super(repaint: camera);
+
+  final _Camera camera;
+
+  /// One tile's side: the stars on it repeat across the sky.
+  static const double tile = 360;
+
+  /// How far the sky drifts for a degree the globe turns.
+  static const double _drift = 1;
+
+  static final ui.Picture _stars = _drawStars();
+
+  static ui.Picture _drawStars() {
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    // The same sky each time.
+    final random = math.Random(20261222);
+    final paint = Paint();
+    for (var i = 0; i < 120; i++) {
+      final at = Offset(random.nextDouble() * tile, random.nextDouble() * tile);
+      final bright = random.nextDouble() < 0.08;
+      final radius = bright
+          ? 1.1 + random.nextDouble() * 0.5
+          : 0.4 + random.nextDouble() * 0.6;
+      final alpha = bright
+          ? 0.75 + random.nextDouble() * 0.25
+          : 0.2 + random.nextDouble() * 0.5;
+      final tint = random.nextDouble();
+      final color = tint < 0.12
+          ? const Color(0xFFC4DCFF)
+          : tint < 0.2
+          ? const Color(0xFFFFE9C8)
+          : const Color(0xFFFFFFFF);
+      if (bright) {
+        paint.color = color.withValues(alpha: 0.1);
+        canvas.drawCircle(at, radius * 3, paint);
+      }
+      paint.color = color.withValues(alpha: alpha);
+      canvas.drawCircle(at, radius, paint);
+    }
+    return recorder.endRecording();
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas
+      ..save()
+      ..clipRect(Offset.zero & size);
+    final dx = (-camera.lon * _drift) % tile;
+    final dy = (camera.lat * _drift) % tile;
+    for (var x = dx - tile; x < size.width; x += tile) {
+      for (var y = dy - tile; y < size.height; y += tile) {
+        canvas
+          ..save()
+          ..translate(x, y)
+          ..drawPicture(_stars)
+          ..restore();
+      }
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_NightSky oldDelegate) => oldDelegate.camera != camera;
 }
 
 /// Where the globe is looking. The painter listens to it, so a rotation frame
@@ -1281,6 +1360,12 @@ class _GlobeViewState extends State<GlobeView>
         child: Stack(
           fit: StackFit.expand,
           children: [
+            if (widget.starry)
+              IgnorePointer(
+                child: RepaintBoundary(
+                  child: CustomPaint(painter: _NightSky(camera: _cam)),
+                ),
+              ),
             LayoutBuilder(
               builder: (context, constraints) {
                 final size = constraints.biggest;

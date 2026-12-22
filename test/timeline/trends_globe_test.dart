@@ -47,6 +47,11 @@ Finder _photoOf(String id) => find.byWidgetPredicate(
   (w) => w is OtherPinPhoto && w.url == 'https://p/$id.jpg',
 );
 
+/// The stars round the globe (GlobeView.starry).
+final _sky = find.byWidgetPredicate(
+  (w) => w is CustomPaint && '${w.painter.runtimeType}' == '_NightSky',
+);
+
 /// The photos' urls, in the order drawn.
 List<String> _drawn(WidgetTester tester) => tester
     .widgetList<OtherPinPhoto>(_photos)
@@ -207,6 +212,9 @@ void main() {
     await pump(tester);
     final globe = tester.widget<GlobeView>(find.byType(GlobeView));
     expect(globe.visitedCounts, {'UZ-TK': 2, 'UZ-SA': 1});
+    // Stars round it, on its grey ground.
+    expect(globe.starry, isTrue);
+    expect(_sky, findsOneWidget);
     // Every pin, photo or not.
     expect(globe.points, hasLength(7));
     expect(_drawn(tester), [
@@ -302,6 +310,15 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('pinCardAuthor')));
     await tester.pumpAndSettle();
     expect(find.text('profile of user-istanbul'), findsOneWidget);
+    await end(tester);
+  });
+
+  testWidgets('other globes keep their plain ground: no stars', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: GlobeView(visitedCounts: {})),
+    );
+    expect(find.byType(GlobeView), findsOneWidget);
+    expect(_sky, findsNothing);
     await end(tester);
   });
 
