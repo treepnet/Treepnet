@@ -23,8 +23,8 @@ List<NavBarItem> mainNavigationBarItems({
     ),
     label: homeLabel,
   ),
-  // The 2nd tab is the trends/explore grid — a flame, not a magnifier (that
-  // page has its own search bar on top).
+  // The 2nd tab is Trends, one globe of everyone's posts — a globe, not a
+  // magnifier (that page has its own search bar on top).
   NavBarItem(
     child: _navIcon(
       isSelected(1),
