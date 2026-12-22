@@ -73,6 +73,8 @@ void main() {
     expect(globe.showButtons, isFalse);
     expect(find.byType(GlobeButtons), findsOneWidget);
     expect(globe.visitedCounts, {'UZ-TK': 1});
+    // Stars round it, as round Trends' globe.
+    expect(globe.starry, isTrue);
     // The globe's own delayed work (its region labels) runs out.
     await tester.pump(const Duration(seconds: 1));
   });

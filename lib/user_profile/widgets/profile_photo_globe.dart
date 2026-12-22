@@ -663,6 +663,8 @@ class _ProfilePhotoGlobeState extends State<ProfilePhotoGlobe>
       // Drawn below, over the photos (a photo turned into their corner never
       // covers them).
       showButtons: false,
+      // Stars round it, as round Trends' globe.
+      starry: true,
     );
     return Stack(
       children: [

@@ -441,6 +441,8 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                   showButtons: false,
                   borderRadius: 0,
                   onPinTap: _repick,
+                  // Stars round it, as round Trends' globe.
+                  starry: true,
                 ),
               ),
               // Fixed centre pin — its tip marks the picked point. White fill

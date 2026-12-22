@@ -213,6 +213,8 @@ void main() {
   ) async {
     await pump(tester, globe());
     await face(tester);
+    // Stars round it, as round Trends' globe.
+    expect(tester.widget<GlobeView>(find.byType(GlobeView)).starry, isTrue);
     expect(
       tester.widgetList<OtherPinPhoto>(_photos).map((photo) => photo.url),
       unorderedEquals(['https://p/2.jpg', 'https://p/3.jpg']),

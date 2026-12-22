@@ -824,6 +824,8 @@ class _FeedPostGlobeState extends State<FeedPostGlobe>
               // never covers them.
               showButtons: false,
               borderRadius: 0,
+              // Stars round it, as round Trends' globe.
+              starry: true,
             ),
           ),
         ),
