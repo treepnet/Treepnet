@@ -116,6 +116,8 @@ class _UserProfileViewState extends State<UserProfileView> {
     final promoAction =
         props.promoBlockAction as NavigateToSponsoredPostAuthorProfileAction?;
     final user = context.select((UserProfileBloc bloc) => bloc.state.user);
+    // The posts grid switched off (AppFeatures): the globe alone, no tabs.
+    final grid = AppFeatures.isOnIn(context, AppFeature.profileGrid);
 
     return TreepNetAmbientBackground(
       child: AppScaffold(
@@ -192,8 +194,11 @@ class _UserProfileViewState extends State<UserProfileView> {
                                   // Map/Posts tabs are hidden entirely. While
                                   // access is still being worked out they
                                   // stay, as they do for nearly everyone.
-                                  if (access == ProfileAccess.visible ||
-                                      access == ProfileAccess.loading)
+                                  // Without the grid there is nothing to
+                                  // switch to: no tabs at all.
+                                  if (grid &&
+                                      (access == ProfileAccess.visible ||
+                                          access == ProfileAccess.loading))
                                     SliverPersistentHeader(
                                       // Always pinned: the tab bar has to stay on screen so
                                       // that a tab whose content fills the viewport (the
@@ -261,6 +266,9 @@ class _UserProfileViewState extends State<UserProfileView> {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           ),
                         ),
+                        // The globe alone fills the tab bar's room too.
+                        ProfileAccess.visible when !grid =>
+                          UserProfileTravelMap(userId: widget.userId),
                         ProfileAccess.visible => TabBarView(
                           physics: onMap
                               ? const NeverScrollableScrollPhysics()

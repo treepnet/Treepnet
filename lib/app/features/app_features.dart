@@ -32,6 +32,11 @@ enum AppFeature {
   /// Trends as one globe of everyone's posts. Off, Trends is as it was
   /// before (its Maps and Posts tabs), and the globe is never built.
   newTrends,
+
+  /// A profile's posts grid, and the globe/grid tabs above it. Off, the
+  /// profile shows its globe alone, in the tabs' room as well, and the grid
+  /// is never built (nor its posts read).
+  profileGrid,
 }
 
 /// Which [AppFeature]s are off: on until the server says otherwise, then as
