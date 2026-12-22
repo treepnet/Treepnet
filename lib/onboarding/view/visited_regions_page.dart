@@ -265,43 +265,49 @@ class _RegionSearchState extends State<_RegionSearch> {
               color: AppColors.inputSpace,
               borderRadius: BorderRadius.circular(10),
             ),
-            child: ListView.builder(
-              shrinkWrap: true,
-              padding: EdgeInsets.zero,
-              itemCount: _results.length,
-              itemBuilder: (context, i) {
-                final region = _results[i];
-                return ListTile(
-                  dense: true,
-                  onTap: () => _pick(region),
-                  title: Text(
-                    region.localizedDisplayName(lang),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: AppColors.white),
-                  ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        region.localizedCountryName(lang),
-                        style: const TextStyle(
-                          color: AppColors.grey,
-                          fontSize: 12,
+            // Its own see-through Material: the grey under the results hid
+            // a tap's ripple, which a ListTile draws on the Material under
+            // it, and Flutter (3.50 on) reports that in debug builds.
+            child: Material(
+              type: MaterialType.transparency,
+              child: ListView.builder(
+                shrinkWrap: true,
+                padding: EdgeInsets.zero,
+                itemCount: _results.length,
+                itemBuilder: (context, i) {
+                  final region = _results[i];
+                  return ListTile(
+                    dense: true,
+                    onTap: () => _pick(region),
+                    title: Text(
+                      region.localizedDisplayName(lang),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: AppColors.white),
+                    ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          region.localizedCountryName(lang),
+                          style: const TextStyle(
+                            color: AppColors.grey,
+                            fontSize: 12,
+                          ),
                         ),
-                      ),
-                      if (widget.selected.contains(region.iso)) ...[
-                        const Gap.h(AppSpacing.sm),
-                        const Icon(
-                          Icons.check_rounded,
-                          color: AppColors.white,
-                          size: 18,
-                        ),
+                        if (widget.selected.contains(region.iso)) ...[
+                          const Gap.h(AppSpacing.sm),
+                          const Icon(
+                            Icons.check_rounded,
+                            color: AppColors.white,
+                            size: 18,
+                          ),
+                        ],
                       ],
-                    ],
-                  ),
-                );
-              },
+                    ),
+                  );
+                },
+              ),
             ),
           ),
         Padding(
