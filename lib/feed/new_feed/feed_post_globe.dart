@@ -17,6 +17,7 @@ import 'package:treepnet/feed/new_feed/feed_post_steps.dart';
 import 'package:treepnet/feed/new_feed/pin_card_place.dart';
 import 'package:treepnet/feed/new_feed/post_pin_card.dart';
 import 'package:treepnet/feed/post/bloc/post_bloc.dart';
+import 'package:treepnet/feed/post/widgets/post_wishlist.dart';
 import 'package:treepnet/map/geo_regions.dart';
 import 'package:treepnet/map/globe_view.dart';
 import 'package:treepnet/map/view/location_posts_page.dart';
@@ -56,6 +57,7 @@ class FeedPostGlobe extends StatefulWidget {
     this.onShareTap,
     this.onCommentsTap,
     this.onSaveTap,
+    this.wishlist,
     super.key,
   });
 
@@ -69,6 +71,9 @@ class FeedPostGlobe extends StatefulWidget {
   /// own, see [_OtherPost]).
   final VoidCallback? onLikeTap;
   final VoidCallback? onSaveTap;
+
+  /// This post's wishlist button (see [wishlistButtonOf]); none without.
+  final WishlistButton? wishlist;
 
   /// Share and comments, for the post grown: this one, or another of the
   /// author's.
@@ -992,6 +997,7 @@ class _FeedPostGlobeState extends State<FeedPostGlobe>
       onShareTap: () => widget.onShareTap?.call(widget.block),
       onCommentsTap: () => widget.onCommentsTap?.call(widget.block),
       onSaveTap: widget.onSaveTap,
+      wishlist: widget.wishlist,
     );
 
     return Stack(
@@ -1163,6 +1169,14 @@ class _OtherCard extends StatelessWidget {
             : null,
         onSaveTap: loaded
             ? () => other.bloc.add(const PostBookmarkRequested())
+            : null,
+        wishlist: loaded
+            ? wishlistButtonOf(
+                context,
+                block: other.block,
+                bloc: other.bloc,
+                state: state,
+              )
             : null,
         onShareTap: loaded ? () => onShareTap?.call(other.block) : null,
         onCommentsTap: loaded ? () => onCommentsTap?.call(other.block) : null,

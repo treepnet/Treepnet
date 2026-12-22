@@ -1948,4 +1948,16 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get comeBackReminderBody3 =>
       'Те, на кого вы подписаны, делятся новыми путешествиями. Загляните!';
+
+  @override
+  String get wishlistText => 'Хочу посетить';
+
+  @override
+  String get addToWishlistText => 'Хочу посетить';
+
+  @override
+  String get removeFromWishlistText => 'Убрать из «Хочу посетить»';
+
+  @override
+  String get noWishlistsYetText => 'Пока никто не добавил';
 }

@@ -104,11 +104,13 @@ const schema = Schema([
     ],
   ),
   // A post's likes and comments, counted by the server: the phone no longer
-  // has everyone's likes and comments to count. `id` is the post id.
+  // has everyone's likes and comments to count. `id` is the post id;
+  // `wishlists_count` is how many have it on their wishlist (migration 048).
   Table('post_stats', [
     Column.text('user_id'),
     Column.integer('likes_count'),
     Column.integer('comments_count'),
+    Column.integer('wishlists_count'),
   ]),
   // A profile's counts, kept by the server. `id` is the profile id;
   // `places_count` is how many of their posts have a location.
@@ -155,6 +157,20 @@ const schema = Schema([
       Index('user', [IndexedColumn('user_id')]),
       Index('post', [IndexedColumn('post_id')]),
       Index('comment', [IndexedColumn('comment_id')]),
+    ],
+  ),
+  // The user's wishlist: others' posts whose places they want to see
+  // (migration 048). Only a reference: the place is read from the post.
+  Table(
+    'wishlists',
+    [
+      Column.text('user_id'),
+      Column.text('post_id'),
+      Column.text('created_at'),
+    ],
+    indexes: [
+      Index('user', [IndexedColumn('user_id')]),
+      Index('post', [IndexedColumn('post_id')]),
     ],
   ),
   Table(

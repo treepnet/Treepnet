@@ -24,6 +24,7 @@ class PostPopupDialog extends StatelessWidget {
     required this.commentOrViewProfileButtonKey,
     required this.sharePostKey,
     required this.saveKey,
+    required this.wishlistKey,
     required this.showComments,
     required this.onDismiss,
     this.showAuthor = true,
@@ -32,6 +33,7 @@ class PostPopupDialog extends StatelessWidget {
     required this.onCommentOrViewProfileTap,
     required this.onShareTap,
     required this.onSaveTap,
+    this.onWishlistTap,
     super.key,
   });
 
@@ -45,6 +47,7 @@ class PostPopupDialog extends StatelessWidget {
   final GlobalKey commentOrViewProfileButtonKey;
   final GlobalKey sharePostKey;
   final GlobalKey saveKey;
+  final GlobalKey wishlistKey;
   final bool showComments;
 
   /// The author row above the photo; without it the photo starts at the
@@ -61,6 +64,10 @@ class PostPopupDialog extends StatelessWidget {
   final VoidCallback onCommentOrViewProfileTap;
   final VoidCallback onShareTap;
   final VoidCallback onSaveTap;
+
+  /// Null: no wishlist button (the user's own post, one without a place,
+  /// or switched off).
+  final VoidCallback? onWishlistTap;
 
   @override
   Widget build(BuildContext context) {
@@ -107,10 +114,12 @@ class PostPopupDialog extends StatelessWidget {
                       showComments: showComments,
                       sharePostKey: sharePostKey,
                       saveKey: saveKey,
+                      wishlistKey: wishlistKey,
                       onLikeTap: onLikeTap,
                       onCommentOrViewProfileTap: onCommentOrViewProfileTap,
                       onShareTap: onShareTap,
                       onSaveTap: onSaveTap,
+                      onWishlistTap: onWishlistTap,
                     ),
                   ],
                 ),
@@ -241,6 +250,8 @@ class PopupDialogFooter extends StatelessWidget {
     required this.onCommentOrViewProfileTap,
     required this.onShareTap,
     required this.onSaveTap,
+    this.wishlistKey,
+    this.onWishlistTap,
     super.key,
   });
 
@@ -254,6 +265,10 @@ class PopupDialogFooter extends StatelessWidget {
   final VoidCallback onShareTap;
   final VoidCallback onSaveTap;
 
+  /// The wishlist button's, after the like; none without [onWishlistTap].
+  final GlobalKey<State<StatefulWidget>>? wishlistKey;
+  final VoidCallback? onWishlistTap;
+
   /// A button that also takes a tap, once the card stays open.
   Widget _tappable(VoidCallback onTap, Widget child) => GestureDetector(
     behavior: HitTestBehavior.opaque,
@@ -263,7 +278,7 @@ class PopupDialogFooter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // The feed card's order: like, share, comment, save.
+    // The feed card's order: like, wishlist, comment, share, save.
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.md,
@@ -280,7 +295,7 @@ class PopupDialogFooter extends StatelessWidget {
                 builder: (context, state) {
                   final isLiked = state.isLiked;
 
-                  // The card's heart (LikeButton): filled pink once liked.
+                  // The card's heart (LikeButton): filled red once liked.
                   return (isLiked
                           ? Assets.icons.heartFilled
                           : Assets.icons.heartLined)
@@ -288,7 +303,7 @@ class PopupDialogFooter extends StatelessWidget {
                         width: 28,
                         height: 28,
                         colorFilter: ColorFilter.mode(
-                          isLiked ? AppColors.pink : context.adaptiveColor,
+                          isLiked ? AppColors.red : context.adaptiveColor,
                           BlendMode.srcIn,
                         ),
                       );
@@ -296,19 +311,18 @@ class PopupDialogFooter extends StatelessWidget {
               ),
             ),
           ),
-          _tappable(
-            onShareTap,
-            SizedBox(
-              key: sharePostKey,
-              child: Assets.icons.shareLined.svg(
-                height: 28,
-                colorFilter: ColorFilter.mode(
-                  context.adaptiveColor,
-                  BlendMode.srcIn,
+          if (onWishlistTap case final onWishlistTap?)
+            _tappable(
+              onWishlistTap,
+              SizedBox(
+                key: wishlistKey,
+                child: BlocBuilder<PostBloc, PostState>(
+                  buildWhen: (a, b) => a.isWishlisted != b.isWishlisted,
+                  builder: (context, state) =>
+                      wishlistIcon(context, on: state.isWishlisted, size: 28),
                 ),
               ),
             ),
-          ),
           _tappable(
             onCommentOrViewProfileTap,
             SizedBox(
@@ -328,6 +342,19 @@ class PopupDialogFooter extends StatelessWidget {
                         BlendMode.srcIn,
                       ),
                     ),
+            ),
+          ),
+          _tappable(
+            onShareTap,
+            SizedBox(
+              key: sharePostKey,
+              child: Assets.icons.shareLined.svg(
+                height: 28,
+                colorFilter: ColorFilter.mode(
+                  context.adaptiveColor,
+                  BlendMode.srcIn,
+                ),
+              ),
             ),
           ),
           // Save, where an Options target sat that did nothing; none when

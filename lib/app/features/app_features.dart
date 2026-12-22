@@ -41,6 +41,11 @@ enum AppFeature {
   /// The globes' pins going dark once opened (seen). Off, every pin stays
   /// white, opened or not, and none is marked seen.
   seenPins,
+
+  /// The wishlist: its button under others' posts with a place, the count
+  /// beside it and the list of who added it. Off, nothing is added or taken
+  /// off (what is there stays).
+  wishlist,
 }
 
 /// Which [AppFeature]s are off: on until the server says otherwise, then as

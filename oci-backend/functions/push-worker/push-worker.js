@@ -92,6 +92,7 @@ const BODIES = {
     follow_request: 'хочет подписаться на вас',
     comment_like: 'нравится ваш комментарий',
     follow_accepted: 'принял(а) ваш запрос на подписку',
+    wishlist: 'добавил(а) вашу публикацию в «Хочу посетить»',
   },
 };
 // Kinds whose body is a lead-in and the comment's text.
@@ -112,11 +113,12 @@ function localizedBody(row, lang) {
   return texts[type] || body;
 }
 
-// Pushes about one post share a slot on the phone: a newer like (or comment)
-// on it replaces the last instead of piling up in the notification shade.
+// Pushes about one post share a slot on the phone: a newer like (or comment,
+// or wishlist) on it replaces the last instead of piling up in the
+// notification shade.
 function groupKey(row) {
   const d = row.data || {};
-  if (d.post_id && (d.type === 'like' || d.type === 'comment' || d.type === 'reply')) {
+  if (d.post_id && (d.type === 'like' || d.type === 'comment' || d.type === 'reply' || d.type === 'wishlist')) {
     return `${d.type}-${d.post_id}`;
   }
   // Likes on one comment share a slot.

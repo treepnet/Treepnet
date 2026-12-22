@@ -598,6 +598,14 @@ class _ShownCard extends StatelessWidget {
         onSaveTap: loaded
             ? () => shown.bloc.add(const PostBookmarkRequested())
             : null,
+        wishlist: loaded
+            ? wishlistButtonOf(
+                context,
+                block: shown.block,
+                bloc: shown.bloc,
+                state: state,
+              )
+            : null,
         onShareTap: loaded ? onShareTap : null,
         onCommentsTap: loaded ? onCommentsTap : null,
       ),

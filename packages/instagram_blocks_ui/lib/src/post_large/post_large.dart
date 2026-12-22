@@ -54,6 +54,7 @@ class PostLarge extends StatefulWidget {
     this.videoPlayerBuilder,
     this.postIndex,
     this.likesCountBuilder,
+    this.wishlist,
     this.footerInPlaceOfActions,
     this.showCaption = true,
     this.showTime = true,
@@ -109,6 +110,9 @@ class PostLarge extends StatefulWidget {
   final int? postIndex;
   final bool withInViewNotifier;
   final LikesCountBuilder? likesCountBuilder;
+
+  /// The wishlist button (with its count), beside the like; none without.
+  final Widget? wishlist;
 
   @override
   State<PostLarge> createState() => _PostLargeState();
@@ -219,6 +223,7 @@ class _PostLargeState extends State<PostLarge> {
           onCommentsTap: widget.onCommentsTap,
           onPostShareTap: widget.onPostShareTap,
           likesCountBuilder: widget.likesCountBuilder,
+          wishlist: widget.wishlist,
           inPlaceOfActions: widget.footerInPlaceOfActions,
           showCaption: widget.showCaption,
           showTime: widget.showTime,

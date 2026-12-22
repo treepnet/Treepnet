@@ -1,7 +1,7 @@
 # Sync Streams: https://docs.powersync.com/sync/streams/overview
 #
 # What a phone keeps:
-#   * `me`        its own private rows: likes, saves, archive, follows both
+#   * `me`        its own private rows: likes, saves, wishlist, archive, follows both
 #                 ways, blocks both ways, invites, who viewed its stories, its
 #                 whole story archive, its notifications, its private profile
 #                 fields (as the `my_profile` table);
@@ -60,6 +60,8 @@ streams:
       - SELECT id, email, birthday, gender, push_token, last_seen_at, onboarded_at, notifications_seen_at FROM profiles AS my_profile WHERE id = auth.user_id()
       - SELECT * FROM likes WHERE user_id = auth.user_id()
       - SELECT * FROM saved_posts WHERE user_id = auth.user_id()
+      # Its wishlist rows (migration 048): whether a post is on it.
+      - SELECT * FROM wishlists WHERE user_id = auth.user_id()
       - SELECT * FROM saved_profiles WHERE saver_id = auth.user_id()
       - SELECT * FROM archived_posts WHERE user_id = auth.user_id()
       - SELECT * FROM subscriptions WHERE subscriber_id = auth.user_id()

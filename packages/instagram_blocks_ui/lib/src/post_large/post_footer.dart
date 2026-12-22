@@ -21,6 +21,7 @@ class PostFooter extends StatelessWidget {
     required this.onPostShareTap,
     super.key,
     this.likesCountBuilder,
+    this.wishlist,
     this.inPlaceOfActions,
     this.showCaption = true,
     this.showTime = true,
@@ -41,6 +42,9 @@ class PostFooter extends StatelessWidget {
   final ValueSetter<bool> onCommentsTap;
   final OnPostShareTap onPostShareTap;
   final LikesCountBuilder? likesCountBuilder;
+
+  /// The wishlist button (with its count), after the like; none without.
+  final Widget? wishlist;
 
   /// Shown where the like, share, comment and save row goes, instead of it:
   /// the globe lists' line under a post — the arrows to the next post and
@@ -81,9 +85,9 @@ class PostFooter extends StatelessWidget {
           ),
           gapH4,
         ] else ...[
-          // Design: the four actions are spread evenly across the full width —
-          // like on the far left, bookmark on the far right — each with its
-          // count inline.
+          // Design: the actions are spread evenly across the full width —
+          // like, wishlist, comment, share, then bookmark on the far right —
+          // each with its count inline.
           Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.lg,
@@ -102,14 +106,15 @@ class PostFooter extends StatelessWidget {
                     ],
                   ],
                 ),
-                _PostAction(
-                  onTap: () => onPostShareTap(block.id, block.author),
-                  icon: _FigmaIcon(asset: Assets.icons.shareLined),
-                ),
+                ?wishlist,
                 _PostAction(
                   onTap: () => onCommentsTap(true),
                   count: commentsCount,
                   icon: _FigmaIcon(asset: Assets.icons.commentLined),
+                ),
+                _PostAction(
+                  onTap: () => onPostShareTap(block.id, block.author),
+                  icon: _FigmaIcon(asset: Assets.icons.shareLined),
                 ),
                 if (bookmarkPost case final bookmarkPost?)
                   _PostAction(

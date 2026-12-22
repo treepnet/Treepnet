@@ -12,15 +12,23 @@ import 'package:user_repository/user_repository.dart';
 
 /// {@template post_likers_page}
 /// The list of everyone who liked a post, opened by tapping the post's likes
-/// count. Each row shows the user with a live Follow button and taps through to
-/// their profile.
+/// count — or, with [wishlist], everyone who has it on their wishlist,
+/// opened by tapping that count. Each row shows the user and taps through
+/// to their profile.
 /// {@endtemplate}
 class PostLikersPage extends StatefulWidget {
   /// {@macro post_likers_page}
-  const PostLikersPage({required this.postId, super.key});
+  const PostLikersPage({
+    required this.postId,
+    this.wishlist = false,
+    super.key,
+  });
 
   /// The post whose likers are listed.
   final String postId;
+
+  /// Who has the post on their wishlist, instead of who liked it.
+  final bool wishlist;
 
   @override
   State<PostLikersPage> createState() => _PostLikersPageState();
@@ -29,11 +37,17 @@ class PostLikersPage extends StatefulWidget {
 class _PostLikersPageState extends State<PostLikersPage> {
   /// 30 at a time as the list is scrolled (it used to stop at 100).
   late final _likers = Pager<User>(
-    fetch: (offset, limit) => context.read<PostsRepository>().getPostLikers(
-      postId: widget.postId,
-      offset: offset,
-      limit: limit,
-    ),
+    fetch: (offset, limit) => widget.wishlist
+        ? context.read<PostsRepository>().getPostWishlisters(
+            postId: widget.postId,
+            offset: offset,
+            limit: limit,
+          )
+        : context.read<PostsRepository>().getPostLikers(
+            postId: widget.postId,
+            offset: offset,
+            limit: limit,
+          ),
     idOf: (user) => user.id,
   );
 
@@ -64,7 +78,9 @@ class _PostLikersPageState extends State<PostLikersPage> {
             onPressed: () => Navigator.of(context).maybePop(),
           ),
           title: Text(
-            context.l10n.likesText,
+            widget.wishlist
+                ? context.l10n.wishlistText
+                : context.l10n.likesText,
             style: context.textTheme.titleLarge?.copyWith(
               fontWeight: FontWeight.bold,
               color: context.colorScheme.onSurface,
@@ -86,7 +102,9 @@ class _PostLikersPageState extends State<PostLikersPage> {
             if (users.isEmpty) {
               return Center(
                 child: Text(
-                  context.l10n.noLikesYetText,
+                  widget.wishlist
+                      ? context.l10n.noWishlistsYetText
+                      : context.l10n.noLikesYetText,
                   style: context.textTheme.bodyLarge?.copyWith(
                     color: AppColors.textSecondary,
                   ),

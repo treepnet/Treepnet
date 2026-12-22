@@ -14,6 +14,8 @@ class RemotePostStats {
     required this.authorTier,
     required this.authorTierExpiresAt,
     required this.authorPlaces,
+    this.wishlists = 0,
+    this.wishlistedByMe = false,
   });
 
   /// From a `feed_post` row (sql/sync_scoping.sql).
@@ -25,6 +27,9 @@ class RemotePostStats {
     authorTier: (row['referral_tier'] as num?)?.toInt() ?? 0,
     authorTierExpiresAt: row['referral_tier_expires_at'] as String?,
     authorPlaces: (row['author_places'] as num?)?.toInt() ?? 0,
+    // Not in a row from before migration 048: none.
+    wishlists: (row['wishlists_count'] as num?)?.toInt() ?? 0,
+    wishlistedByMe: row['wishlisted_by_me'] == true,
   );
 
   /// The post's author.
@@ -38,6 +43,13 @@ class RemotePostStats {
 
   /// Whether the server had the user's like.
   final bool likedByMe;
+
+  /// How many have it on their wishlist, the user included if
+  /// [wishlistedByMe].
+  final int wishlists;
+
+  /// Whether the server had it on the user's wishlist.
+  final bool wishlistedByMe;
 
   /// The author's badge tier and when it ends.
   final int authorTier;
@@ -84,10 +96,11 @@ class RemotePosts {
   void clear() => _stats.clear();
 }
 
-/// Likes the user just gave or took back that the server's count may not
-/// include yet. A count from the server (`post_stats`, `comments`) changes a
-/// moment after the like syncs; until then it is shown one up or down, so the
-/// number moves the moment the heart does.
+/// Likes (or wishlist adds) the user just gave or took back that the
+/// server's count may not include yet. A count from the server
+/// (`post_stats`, `comments`) changes a moment after the like syncs; until
+/// then it is shown one up or down, so the number moves the moment the
+/// heart does.
 class PendingLikes {
   static const _patience = Duration(seconds: 30);
 

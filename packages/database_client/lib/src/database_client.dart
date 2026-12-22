@@ -328,6 +328,18 @@ abstract class PostsBaseRepository {
     bool? liked,
   });
 
+  /// Puts the post [id] on the user's wishlist or takes it off; [wished]
+  /// sets the outcome, null flips it. The server takes only someone else's
+  /// post with a place.
+  Future<void> wishlist({required String id, bool? wished});
+
+  /// The people who have the post [postId] on their wishlist, newest first.
+  Future<List<User>> getPostWishlisters({
+    required String postId,
+    int limit = 30,
+    int offset = 0,
+  });
+
   /// The counts and the viewer's state for every post in [postIds], in one
   /// live query, keyed by post id. A post that isn't on this device is left
   /// out.
@@ -703,6 +715,9 @@ class PowerSyncDatabaseClient extends DatabaseClient {
   /// Likes the server's counts may not include yet (see [PendingLikes]).
   final _pendingLikes = PendingLikes();
 
+  /// Wishlist adds and removals the server's count may not have yet.
+  final _pendingWishlists = PendingLikes();
+
   /// The story views sent this session ([recordStoryView]).
   final _viewsSent = <String>{};
 
@@ -739,6 +754,7 @@ class PowerSyncDatabaseClient extends DatabaseClient {
     _travelFetching.clear();
     _travelEpoch++;
     _pendingLikes.clear();
+    _pendingWishlists.clear();
     _cardCache.clear();
     _viewsSent.clear();
   }
@@ -1968,6 +1984,7 @@ SELECT
   posts.caption,
   posts.media,
   posts.updated_at,
+  posts.location,
   posts.user_id as user_id,
   p.avatar_url as avatar_url,
   p.username as username,
@@ -2140,10 +2157,13 @@ SELECT
   ps.id IS NOT NULL AS has_stats,
   ps.likes_count AS likes,
   ps.comments_count AS comments,
+  ps.wishlists_count AS wishlists,
   EXISTS (SELECT 1 FROM likes l
      WHERE l.user_id = ?2 AND l.post_id = ids.value) AS is_liked,
   EXISTS (SELECT 1 FROM saved_posts s
      WHERE s.user_id = ?2 AND s.post_id = ids.value) AS is_bookmarked,
+  EXISTS (SELECT 1 FROM wishlists w
+     WHERE w.user_id = ?2 AND w.post_id = ids.value) AS is_wishlisted,
   f.status AS follow_status,
   f.id IS NOT NULL AS has_follow,
   a.id IS NOT NULL AS has_author,
@@ -2191,6 +2211,16 @@ FROM json_each(?1) ids
                   : remote!.likes +
                         (isLiked ? 1 : 0) -
                         (remote.likedByMe ? 1 : 0);
+              final isWishlisted = row['is_wishlisted'] == 1;
+              final wishlists = hasStats
+                  ? _pendingWishlists.apply(
+                      id,
+                      count: (row['wishlists'] as int?) ?? 0,
+                      liked: isWishlisted,
+                    )
+                  : remote!.wishlists +
+                        (isWishlisted ? 1 : 0) -
+                        (remote.wishlistedByMe ? 1 : 0);
               final status = row['follow_status'] as String?;
               final hasFollow = row['has_follow'] == 1;
               final hasAuthor = row['has_author'] == 1;
@@ -2201,6 +2231,8 @@ FROM json_each(?1) ids
                     : remote!.comments,
                 isLiked: isLiked,
                 isBookmarked: row['is_bookmarked'] == 1,
+                wishlists: wishlists < 0 ? 0 : wishlists,
+                isWishlisted: isWishlisted,
                 isAuthorFollowed:
                     hasFollow && (status == null || status == 'accepted'),
                 isAuthorFollowRequested: hasFollow && status == 'pending',
@@ -2333,6 +2365,44 @@ WHERE posts.id = ? AND ${_visibleAuthorSql('posts.user_id')}
         await tx.execute(
           'DELETE FROM likes '
           'WHERE user_id = ? AND $statement = ? AND $statement IS NOT NULL',
+          [me, id],
+        );
+      }
+    });
+  }
+
+  @override
+  Future<void> wishlist({required String id, bool? wished}) async {
+    final me = currentUserId;
+    if (me == null) return;
+    // As [like]: the check and the write in one transaction, the count moved
+    // now (the server's moves once the row syncs).
+    await _powerSyncRepository.db().writeTransaction((tx) async {
+      final exists = await tx.getOptional(
+        'SELECT 1 FROM wishlists WHERE user_id = ? AND post_id = ?',
+        [me, id],
+      );
+      final want = wished ?? exists == null;
+      if (want == (exists != null)) return;
+      final counted = await tx.getOptional(
+        'SELECT wishlists_count FROM post_stats WHERE id = ?',
+        [id],
+      );
+      if (counted != null) {
+        _pendingWishlists.record(
+          id,
+          base: (counted['wishlists_count'] as int?) ?? 0,
+          likedBefore: exists != null,
+        );
+      }
+      if (want) {
+        await tx.execute(
+          'INSERT INTO wishlists(user_id, post_id, id) VALUES(?, ?, uuid())',
+          [me, id],
+        );
+      } else {
+        await tx.execute(
+          'DELETE FROM wishlists WHERE user_id = ? AND post_id = ?',
           [me, id],
         );
       }
@@ -2483,6 +2553,7 @@ SELECT
   posts.caption,
   posts.media,
   posts.updated_at,
+  posts.location,
   posts.user_id as user_id,
   p.avatar_url as avatar_url,
   p.username as username,
@@ -3822,6 +3893,24 @@ WHERE user_id = ?1 AND story_id = ?2 AND region_iso = ?3
   }) async {
     final rows = await _powerSyncRepository.postgrest().rpc<List<dynamic>>(
       'post_likers',
+      params: {'p_post': postId, 'p_limit': limit, 'p_offset': offset},
+    );
+    return rows
+        .cast<Map<String, dynamic>>()
+        .map(User.fromJson)
+        .toList(growable: false);
+  }
+
+  /// From the server, as [getPostLikers]: the phone keeps only the user's
+  /// own wishlist.
+  @override
+  Future<List<User>> getPostWishlisters({
+    required String postId,
+    int limit = 30,
+    int offset = 0,
+  }) async {
+    final rows = await _powerSyncRepository.postgrest().rpc<List<dynamic>>(
+      'post_wishlisters',
       params: {'p_post': postId, 'p_limit': limit, 'p_offset': offset},
     );
     return rows

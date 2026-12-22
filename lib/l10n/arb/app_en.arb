@@ -989,5 +989,9 @@
   "comeBackReminderTitle2": "Your globe misses you",
   "comeBackReminderBody2": "Come back: new places and new memories are waiting here.",
   "comeBackReminderTitle3": "Haven't seen you in a while 👋",
-  "comeBackReminderBody3": "People you follow are sharing new trips. Take a look!"
+  "comeBackReminderBody3": "People you follow are sharing new trips. Take a look!",
+  "wishlistText": "Wishlist",
+  "addToWishlistText": "Add to wishlist",
+  "removeFromWishlistText": "Remove from wishlist",
+  "noWishlistsYetText": "No one has added it yet"
 }

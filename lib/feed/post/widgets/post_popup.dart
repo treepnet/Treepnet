@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:treepnet/app/app.dart';
+import 'package:treepnet/app/features/app_features.dart';
 import 'package:treepnet/comments/view/comments_page.dart';
 import 'package:treepnet/feed/post/post.dart';
 import 'package:treepnet/feed/post/view/newest_posts_page.dart';
@@ -149,6 +150,7 @@ class _PostPopupState extends State<PopupModal>
   final _commentOrViewProfileButtonKey = GlobalKey();
   final _sharePostKey = GlobalKey();
   final _saveKey = GlobalKey();
+  final _wishlistKey = GlobalKey();
 
   OverlayEntry? _popupDialog;
   OverlayEntry? _popupEmptyDialog;
@@ -158,6 +160,7 @@ class _PostPopupState extends State<PopupModal>
   final _commentOrViewProfileVisibility = ValueNotifier(false);
   final _sharePostVisibility = ValueNotifier(false);
   final _saveVisibility = ValueNotifier(false);
+  final _wishlistVisibility = ValueNotifier(false);
 
   final _messagePositionLeft = ValueNotifier<double>(0);
   final _messageText = ValueNotifier('');
@@ -211,6 +214,7 @@ class _PostPopupState extends State<PopupModal>
     _commentOrViewProfileVisibility.value = false;
     _sharePostVisibility.value = false;
     _saveVisibility.value = false;
+    _wishlistVisibility.value = false;
     _messageVisibility.value = false;
   }
 
@@ -235,6 +239,7 @@ class _PostPopupState extends State<PopupModal>
     _commentOrViewProfileVisibility.dispose();
     _sharePostVisibility.dispose();
     _saveVisibility.dispose();
+    _wishlistVisibility.dispose();
     _isLiked.dispose();
     _isLikedSubscription?.cancel();
     super.dispose();
@@ -291,6 +296,7 @@ class _PostPopupState extends State<PopupModal>
     final commentPosition = _getOffset(_commentOrViewProfileButtonKey);
     final sharePosition = _getOffset(_sharePostKey);
     final savePosition = _getOffset(_saveKey);
+    final wishlistPosition = _getOffset(_wishlistKey);
 
     bool isInside(PositionDimension dimension) =>
         details.globalPosition.dy > dimension.positionTop &&
@@ -305,6 +311,20 @@ class _PostPopupState extends State<PopupModal>
           likePosition.positionCenter -
           (isLiked ? 15 : 7);
       _likeVisibility.value = true;
+      _messageVisibility.value = true;
+    } else if (_wishlistKey.currentContext != null &&
+        isInside(wishlistPosition)) {
+      // (None on the user's own post, one without a place, or switched off:
+      // as Save's below.)
+      final on = context.read<PostBloc>().state.isWishlisted;
+      _messageText.value = on
+          ? l10n.removeFromWishlistText
+          : l10n.addToWishlistText;
+      _messagePositionLeft.value =
+          wishlistPosition.positionLeft -
+          wishlistPosition.positionCenter -
+          (on ? 66 : 50);
+      _wishlistVisibility.value = true;
       _messageVisibility.value = true;
     } else if (isInside(commentPosition)) {
       _messageText.value = widget.showComments
@@ -338,6 +358,7 @@ class _PostPopupState extends State<PopupModal>
       _commentOrViewProfileVisibility.value = false;
       _sharePostVisibility.value = false;
       _saveVisibility.value = false;
+      _wishlistVisibility.value = false;
       _messageVisibility.value = false;
     }
 
@@ -370,6 +391,7 @@ class _PostPopupState extends State<PopupModal>
     final chose =
         _likeVisibility.value ||
         _saveVisibility.value ||
+        _wishlistVisibility.value ||
         _commentOrViewProfileVisibility.value ||
         _sharePostVisibility.value;
     // Let go off the buttons: the card stays, for its buttons to be tapped;
@@ -380,6 +402,11 @@ class _PostPopupState extends State<PopupModal>
     }
     if (_saveVisibility.value) {
       context.read<PostBloc>().add(const PostBookmarkRequested());
+    }
+    if (_wishlistVisibility.value) {
+      // What the button showed (as the like's below).
+      final bloc = context.read<PostBloc>();
+      bloc.add(PostWishlistRequested(wished: !bloc.state.isWishlisted));
     }
     if (_likeVisibility.value) {
       // What the button showed, not a flip: a flip of a stale state could
@@ -414,6 +441,18 @@ class _PostPopupState extends State<PopupModal>
 
   void _onSaveTap() =>
       context.read<PostBloc>().add(const PostBookmarkRequested());
+
+  void _onWishlistTap() {
+    final bloc = context.read<PostBloc>();
+    bloc.add(PostWishlistRequested(wished: !bloc.state.isWishlisted));
+  }
+
+  /// Whether the card has the wishlist button: a post with a place, not the
+  /// user's own (it can't be on their wishlist), the switch on.
+  bool get _hasWishlist =>
+      AppFeatures.isOn(AppFeature.wishlist) &&
+      hasPlace(widget.block) &&
+      widget.block.author.id != context.read<AppBloc>().state.user.id;
 
   /// Comments (or the author's profile) and Share open once the card has
   /// gone (see [_popupDialogStatusListener]).
@@ -497,6 +536,7 @@ class _PostPopupState extends State<PopupModal>
         commentOrViewProfileButtonKey: _commentOrViewProfileButtonKey,
         sharePostKey: _sharePostKey,
         saveKey: _saveKey,
+        wishlistKey: _wishlistKey,
         showComments: widget.showComments,
         showAuthor: widget.showAuthor,
         onAuthorTap: _onAuthorTap,
@@ -505,6 +545,7 @@ class _PostPopupState extends State<PopupModal>
         onCommentOrViewProfileTap: _onCommentOrViewProfileTap,
         onShareTap: _onShareTap,
         onSaveTap: _onSaveTap,
+        onWishlistTap: _hasWishlist ? _onWishlistTap : null,
       ),
     ),
   );

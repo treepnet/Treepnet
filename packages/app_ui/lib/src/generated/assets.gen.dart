@@ -305,6 +305,14 @@ class $AssetsIconsGen {
   SvgGenImage get viewsLined =>
       const SvgGenImage('assets/icons/views_lined.svg');
 
+  /// File path: assets/icons/wishlist_filled.svg
+  SvgGenImage get wishlistFilled =>
+      const SvgGenImage('assets/icons/wishlist_filled.svg');
+
+  /// File path: assets/icons/wishlist_lined.svg
+  SvgGenImage get wishlistLined =>
+      const SvgGenImage('assets/icons/wishlist_lined.svg');
+
   /// List of all assets
   List<SvgGenImage> get values => [
     addButton,
@@ -380,6 +388,8 @@ class $AssetsIconsGen {
     verifiedUser,
     viewsFilled,
     viewsLined,
+    wishlistFilled,
+    wishlistLined,
   ];
 }
 

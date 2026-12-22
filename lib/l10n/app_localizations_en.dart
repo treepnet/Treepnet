@@ -1914,4 +1914,16 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get comeBackReminderBody3 =>
       'People you follow are sharing new trips. Take a look!';
+
+  @override
+  String get wishlistText => 'Wishlist';
+
+  @override
+  String get addToWishlistText => 'Add to wishlist';
+
+  @override
+  String get removeFromWishlistText => 'Remove from wishlist';
+
+  @override
+  String get noWishlistsYetText => 'No one has added it yet';
 }

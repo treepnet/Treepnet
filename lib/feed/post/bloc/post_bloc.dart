@@ -27,6 +27,7 @@ class PostBloc extends Bloc<PostEvent, PostState> {
     on<PostLikersPageRequested>(_onPostLikersPageRequested);
     on<PostUpdateRequested>(_onPostUpdateRequested);
     on<PostLikeRequested>(_onPostLikeRequested);
+    on<PostWishlistRequested>(_onPostWishlistRequested);
     on<PostAuthorFollowRequested>(_onPostAuthorFollowRequested);
     on<PostDeleteRequested>(_onPostDeleteRequested);
   }
@@ -55,6 +56,8 @@ class PostBloc extends Bloc<PostEvent, PostState> {
         commentsCount: stats.comments,
         isLiked: stats.isLiked,
         isBookmarked: stats.isBookmarked,
+        wishlists: stats.wishlists,
+        isWishlisted: stats.isWishlisted,
         isOwner: isOwner,
         // Asked already counts here: the card's Follow button would otherwise
         // stay, and tapping it again withdrew the request.
@@ -118,6 +121,21 @@ class PostBloc extends Bloc<PostEvent, PostState> {
       if (post != null) {
         event.onPostUpdated?.call(post.toPostLargeBlock);
       }
+      emit(state.copyWith(status: PostStatus.success));
+    } catch (error, stackTrace) {
+      addError(error, stackTrace);
+      emit(state.copyWith(status: PostStatus.failure));
+    }
+  }
+
+  Future<void> _onPostWishlistRequested(
+    PostWishlistRequested event,
+    Emitter<PostState> emit,
+  ) async {
+    // Switched off (AppFeatures): nothing is added or taken off.
+    if (!AppFeatures.isOn(AppFeature.wishlist)) return;
+    try {
+      await _postsRepository.wishlist(id: id, wished: event.wished);
       emit(state.copyWith(status: PostStatus.success));
     } catch (error, stackTrace) {
       addError(error, stackTrace);

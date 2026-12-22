@@ -3242,6 +3242,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'People you follow are sharing new trips. Take a look!'**
   String get comeBackReminderBody3;
+
+  /// No description provided for @wishlistText.
+  ///
+  /// In en, this message translates to:
+  /// **'Wishlist'**
+  String get wishlistText;
+
+  /// No description provided for @addToWishlistText.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to wishlist'**
+  String get addToWishlistText;
+
+  /// No description provided for @removeFromWishlistText.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from wishlist'**
+  String get removeFromWishlistText;
+
+  /// No description provided for @noWishlistsYetText.
+  ///
+  /// In en, this message translates to:
+  /// **'No one has added it yet'**
+  String get noWishlistsYetText;
 }
 
 class _AppLocalizationsDelegate

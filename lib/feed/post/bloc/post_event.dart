@@ -40,6 +40,13 @@ final class PostLikeRequested extends PostEvent {
   final bool? liked;
 }
 
+final class PostWishlistRequested extends PostEvent {
+  const PostWishlistRequested({this.wished});
+
+  /// The outcome wanted, as the button showed it; null flips it.
+  final bool? wished;
+}
+
 final class PostBookmarkRequested extends PostEvent {
   const PostBookmarkRequested();
 }

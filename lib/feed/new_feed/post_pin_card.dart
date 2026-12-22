@@ -8,15 +8,17 @@ import 'package:treepnet/app/features/app_features.dart';
 import 'package:treepnet/feed/new_feed/pin_card_place.dart';
 import 'package:treepnet/feed/post/widgets/post_popup_dialog.dart'
     show LikeAnimatedIcon;
+import 'package:treepnet/feed/post/widgets/post_wishlist.dart';
 
 /// A post on its pin: on Trends ([photoOnly]) its first photo alone (a
 /// video's first frame), small, white-edged; on the new feed its card — the
-/// photo and the feed card's buttons under it (like and comment with their
-/// counts, share, save) on the switch's grey. [grown] (0 on the pin, 1
-/// across the globe) takes it to the profile grid's long-press card's size,
-/// the buttons coming in under a lone photo; once [big], the full photo and
-/// the video playing. A post of several photos says so on its small card
-/// (the grids' layers mark), and grown, they swipe, with dots for which.
+/// photo and the feed card's buttons under it (like, wishlist and comment
+/// with their counts, share, save) on the switch's grey. [grown] (0 on the
+/// pin, 1 across the globe) takes it to the profile grid's long-press card's
+/// size, the buttons coming in under a lone photo; once [big], the full
+/// photo and the video playing. A post of several photos says so on its
+/// small card (the grids' layers mark), and grown, they swipe, with dots for
+/// which.
 class PostPinCard extends StatelessWidget {
   const PostPinCard({
     required this.block,
@@ -35,6 +37,7 @@ class PostPinCard extends StatelessWidget {
     this.onShareTap,
     this.onCommentsTap,
     this.onSaveTap,
+    this.wishlist,
     this.showAuthor = false,
     this.onAuthorTap,
     super.key,
@@ -70,6 +73,10 @@ class PostPinCard extends StatelessWidget {
   final VoidCallback? onCommentsTap;
   final VoidCallback? onSaveTap;
 
+  /// The wishlist button, after the like (see [wishlistButtonOf]); none
+  /// without.
+  final WishlistButton? wishlist;
+
   /// Grown: whose post it is, over the top of its photo (Trends' globe,
   /// where the posts are anyone's); a tap on it is [onAuthorTap].
   final bool showAuthor;
@@ -94,6 +101,8 @@ class PostPinCard extends StatelessWidget {
     required double countSize,
     Color? color,
     int count = 0,
+    VoidCallback? onCountTap,
+    Widget? iconWidget,
   }) => Expanded(
     child: GestureDetector(
       key: ValueKey('pinCard$name'),
@@ -109,25 +118,44 @@ class PostPinCard extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                icon.svg(
-                  width: size,
-                  height: size,
-                  colorFilter: ColorFilter.mode(
-                    color ?? context.adaptiveColor,
-                    BlendMode.srcIn,
-                  ),
-                ),
-                if (count > 0) ...[
-                  SizedBox(width: size / 6),
-                  Text(
-                    '$count',
-                    style: context.bodySmall?.copyWith(
-                      fontSize: countSize,
-                      fontWeight: AppFontWeight.semiBold,
-                      color: context.adaptiveColor,
+                iconWidget ??
+                    icon.svg(
+                      width: size,
+                      height: size,
+                      colorFilter: ColorFilter.mode(
+                        color ?? context.adaptiveColor,
+                        BlendMode.srcIn,
+                      ),
+                    ),
+                if (count > 0)
+                  // A tap on the count, where it has its own (the wishlist's:
+                  // who added it), is the count's; the gap before it and the
+                  // icon's height are its too.
+                  GestureDetector(
+                    key: onCountTap == null
+                        ? null
+                        : ValueKey('pinCard${name}Count'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: onCountTap,
+                    child: Padding(
+                      padding: EdgeInsets.only(left: size / 6),
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(minHeight: size),
+                        child: Center(
+                          widthFactor: 1,
+                          heightFactor: 1,
+                          child: Text(
+                            '$count',
+                            style: context.bodySmall?.copyWith(
+                              fontSize: countSize,
+                              fontWeight: AppFontWeight.semiBold,
+                              color: context.adaptiveColor,
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
-                ],
               ],
             ),
           ),
@@ -274,17 +302,25 @@ class PostPinCard extends StatelessWidget {
                               : Assets.icons.heartLined,
                           size: icon,
                           countSize: countSize,
-                          color: isLiked ? AppColors.pink : null,
+                          color: isLiked ? AppColors.red : null,
                           count: likesCount,
                         ),
-                        _button(
-                          context,
-                          'Share',
-                          onShareTap,
-                          Assets.icons.shareLined,
-                          size: icon,
-                          countSize: countSize,
-                        ),
+                        if (wishlist case final wishlist?)
+                          _button(
+                            context,
+                            'Wishlist',
+                            wishlist.onTap,
+                            Assets.icons.wishlistLined,
+                            iconWidget: wishlistIcon(
+                              context,
+                              on: wishlist.on,
+                              size: icon,
+                            ),
+                            size: icon,
+                            countSize: countSize,
+                            count: wishlist.count,
+                            onCountTap: wishlist.onCountTap,
+                          ),
                         _button(
                           context,
                           'Comment',
@@ -293,6 +329,14 @@ class PostPinCard extends StatelessWidget {
                           size: icon,
                           countSize: countSize,
                           count: commentsCount,
+                        ),
+                        _button(
+                          context,
+                          'Share',
+                          onShareTap,
+                          Assets.icons.shareLined,
+                          size: icon,
+                          countSize: countSize,
                         ),
                         // None when saving is switched off (AppFeatures).
                         if (AppFeatures.isOnIn(

@@ -16,6 +16,8 @@ class PostStats {
     required this.authorTier,
     required this.authorPlaces,
     this.isAuthorFollowRequested = false,
+    this.wishlists = 0,
+    this.isWishlisted = false,
   });
 
   /// Likes on the post.
@@ -29,6 +31,12 @@ class PostStats {
 
   /// Whether the viewer saved it.
   final bool isBookmarked;
+
+  /// How many people have it on their wishlist.
+  final int wishlists;
+
+  /// Whether it is on the viewer's wishlist.
+  final bool isWishlisted;
 
   /// Whether the viewer follows the author (an accepted follow).
   final bool isAuthorFollowed;
@@ -54,7 +62,9 @@ class PostStats {
       other.isAuthorFollowed == isAuthorFollowed &&
       other.isAuthorFollowRequested == isAuthorFollowRequested &&
       other.authorTier == authorTier &&
-      other.authorPlaces == authorPlaces;
+      other.authorPlaces == authorPlaces &&
+      other.wishlists == wishlists &&
+      other.isWishlisted == isWishlisted;
 
   @override
   int get hashCode => Object.hash(
@@ -66,5 +76,7 @@ class PostStats {
     isAuthorFollowRequested,
     authorTier,
     authorPlaces,
+    wishlists,
+    isWishlisted,
   );
 }

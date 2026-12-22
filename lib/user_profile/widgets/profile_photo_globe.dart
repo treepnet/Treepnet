@@ -12,6 +12,7 @@ import 'package:treepnet/comments/comments.dart';
 import 'package:treepnet/feed/new_feed/pin_card_place.dart';
 import 'package:treepnet/feed/new_feed/post_pin_card.dart';
 import 'package:treepnet/feed/post/bloc/post_bloc.dart';
+import 'package:treepnet/feed/post/widgets/post_wishlist.dart';
 import 'package:treepnet/feed/post/widgets/share_post.dart';
 import 'package:treepnet/map/globe_view.dart';
 import 'package:user_repository/user_repository.dart';
@@ -849,6 +850,14 @@ class _ShownCard extends StatelessWidget {
             : null,
         onSaveTap: loaded
             ? () => shown.bloc.add(const PostBookmarkRequested())
+            : null,
+        wishlist: loaded
+            ? wishlistButtonOf(
+                context,
+                block: shown.block,
+                bloc: shown.bloc,
+                state: state,
+              )
             : null,
         onShareTap: loaded ? () => onShareTap?.call(shown.block) : null,
         onCommentsTap: loaded ? () => onCommentsTap?.call(shown.block) : null,

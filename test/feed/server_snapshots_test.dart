@@ -65,6 +65,19 @@ void main() {
       expect(remote['b'], isNull);
     });
 
+    test('the wishlist count and whether it is on the user\'s', () {
+      final remote = RemotePosts()
+        ..putAll([
+          {...row('a'), 'wishlists_count': 6, 'wishlisted_by_me': true},
+          // A row from before migration 048: none.
+          row('b'),
+        ]);
+      expect(remote['a']!.wishlists, 6);
+      expect(remote['a']!.wishlistedByMe, isTrue);
+      expect(remote['b']!.wishlists, 0);
+      expect(remote['b']!.wishlistedByMe, isFalse);
+    });
+
     test('says when it changes', () async {
       final remote = RemotePosts();
       var changes = 0;

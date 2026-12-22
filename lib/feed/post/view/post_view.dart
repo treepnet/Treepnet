@@ -188,20 +188,41 @@ class _PostLargeViewState extends State<PostLargeView> {
       withInViewNotifier: widget.withInViewNotifier,
       likesCountBuilder: (onUserTap) =>
           PostLikesCount(block: widget.block, onUserTap: onUserTap),
+      // After the like; none where the post can have none (no place, or
+      // switched off).
+      wishlist: hasWishlist(context, widget.block)
+          ? PostWishlistAction(block: widget.block)
+          : null,
       authorBadge: TravelTierBadge.tier(authorTier),
       authorSubtitle: _AuthorLocationCount(count: authorPlaces),
       mediaReplacement: globe
-          // The likes count is the globe card's alone: only it rebuilds when
-          // someone likes the post (the usual card shows its likers).
-          ? BlocSelector<PostBloc, PostState, int>(
-              selector: (state) => state.likes,
-              builder: (context, likesCount) => FeedPostGlobe(
+          // The likes and wishlist counts are the globe card's alone: only
+          // it rebuilds when someone likes the post (the usual card shows
+          // its likers).
+          ? BlocSelector<
+              PostBloc,
+              PostState,
+              ({int likes, int wishlists, bool wishlisted, bool owner})
+            >(
+              selector: (state) => (
+                likes: state.likes,
+                wishlists: state.wishlists,
+                wishlisted: state.isWishlisted,
+                owner: state.isOwner,
+              ),
+              builder: (context, counts) => FeedPostGlobe(
                 block: widget.block,
                 isLiked: isLiked,
                 isBookmarked: isBookmarked,
                 commentsCount: commentsCount,
-                likesCount: likesCount,
+                likesCount: counts.likes,
                 onLikeTap: () => bloc.add(const PostLikeRequested()),
+                wishlist: wishlistButtonOf(
+                  context,
+                  block: widget.block,
+                  bloc: bloc,
+                  state: bloc.state,
+                ),
                 // This post's, or another of its author's grown on the globe.
                 onShareTap: (block) => _openShare(context, block: block),
                 onCommentsTap: (block) =>

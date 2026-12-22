@@ -34,6 +34,11 @@ PostState _$PostStateFromJson(Map<String, dynamic> json) => $checkedCreate(
         'is_bookmarked',
         (v) => v as bool? ?? false,
       ),
+      wishlists: $checkedConvert('wishlists', (v) => (v as num?)?.toInt() ?? 0),
+      isWishlisted: $checkedConvert(
+        'is_wishlisted',
+        (v) => v as bool? ?? false,
+      ),
       isFollowed: $checkedConvert('is_followed', (v) => v as bool?),
       authorTier: $checkedConvert(
         'author_tier',
@@ -51,6 +56,7 @@ PostState _$PostStateFromJson(Map<String, dynamic> json) => $checkedCreate(
     'isLiked': 'is_liked',
     'isOwner': 'is_owner',
     'isBookmarked': 'is_bookmarked',
+    'isWishlisted': 'is_wishlisted',
     'isFollowed': 'is_followed',
     'authorTier': 'author_tier',
     'authorPlaces': 'author_places',
@@ -65,6 +71,8 @@ Map<String, dynamic> _$PostStateToJson(PostState instance) => <String, dynamic>{
   'is_liked': instance.isLiked,
   'is_owner': instance.isOwner,
   'is_bookmarked': instance.isBookmarked,
+  'wishlists': instance.wishlists,
+  'is_wishlisted': instance.isWishlisted,
   'is_followed': ?instance.isFollowed,
   'author_tier': instance.authorTier,
   'author_places': instance.authorPlaces,

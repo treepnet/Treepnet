@@ -71,6 +71,10 @@ class PostsRepository implements PostsBaseRepository {
   }) => _databaseClient.like(id: id, post: post, liked: liked);
 
   @override
+  Future<void> wishlist({required String id, bool? wished}) =>
+      _databaseClient.wishlist(id: id, wished: wished);
+
+  @override
   Future<Post?> createPost({
     required String id,
     required String caption,
@@ -253,6 +257,17 @@ class PostsRepository implements PostsBaseRepository {
     int limit = 30,
     int offset = 0,
   }) => _databaseClient.getPostLikers(
+    postId: postId,
+    limit: limit,
+    offset: offset,
+  );
+
+  @override
+  Future<List<User>> getPostWishlisters({
+    required String postId,
+    int limit = 30,
+    int offset = 0,
+  }) => _databaseClient.getPostWishlisters(
     postId: postId,
     limit: limit,
     offset: offset,

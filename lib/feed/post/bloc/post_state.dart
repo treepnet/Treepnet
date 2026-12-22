@@ -12,6 +12,8 @@ class PostState extends Equatable {
     required this.isLiked,
     required this.isOwner,
     this.isBookmarked = false,
+    this.wishlists = 0,
+    this.isWishlisted = false,
     this.isFollowed,
     this.authorTier = 0,
     this.authorPlaces = 0,
@@ -37,6 +39,12 @@ class PostState extends Equatable {
   final bool isLiked;
   final bool isOwner;
   final bool isBookmarked;
+
+  /// How many have the post on their wishlist.
+  final int wishlists;
+
+  /// Whether it is on the user's wishlist.
+  final bool isWishlisted;
   final bool? isFollowed;
 
   /// The author's travel tier badge (0: none).
@@ -56,6 +64,8 @@ class PostState extends Equatable {
     commentsCount,
     isOwner,
     isBookmarked,
+    wishlists,
+    isWishlisted,
     isFollowed,
     authorTier,
     authorPlaces,
@@ -69,6 +79,8 @@ class PostState extends Equatable {
     bool? isLiked,
     bool? isOwner,
     bool? isBookmarked,
+    int? wishlists,
+    bool? isWishlisted,
     bool? isFollowed,
     int? authorTier,
     int? authorPlaces,
@@ -81,6 +93,8 @@ class PostState extends Equatable {
       isLiked: isLiked ?? this.isLiked,
       isOwner: isOwner ?? this.isOwner,
       isBookmarked: isBookmarked ?? this.isBookmarked,
+      wishlists: wishlists ?? this.wishlists,
+      isWishlisted: isWishlisted ?? this.isWishlisted,
       isFollowed: isFollowed ?? this.isFollowed,
       authorTier: authorTier ?? this.authorTier,
       authorPlaces: authorPlaces ?? this.authorPlaces,

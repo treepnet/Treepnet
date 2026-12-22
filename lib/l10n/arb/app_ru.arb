@@ -859,5 +859,9 @@
   "comeBackReminderTitle2": "Ваш глобус соскучился",
   "comeBackReminderBody2": "Возвращайтесь: новые места и новые воспоминания ждут здесь.",
   "comeBackReminderTitle3": "Давно вас не видно 👋",
-  "comeBackReminderBody3": "Те, на кого вы подписаны, делятся новыми путешествиями. Загляните!"
+  "comeBackReminderBody3": "Те, на кого вы подписаны, делятся новыми путешествиями. Загляните!",
+  "wishlistText": "Хочу посетить",
+  "addToWishlistText": "Хочу посетить",
+  "removeFromWishlistText": "Убрать из «Хочу посетить»",
+  "noWishlistsYetText": "Пока никто не добавил"
 }

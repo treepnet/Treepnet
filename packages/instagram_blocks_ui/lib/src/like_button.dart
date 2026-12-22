@@ -27,7 +27,7 @@ class LikeButton extends StatelessWidget {
       child: Builder(
         builder: (context) {
           final side = size ?? AppSize.iconSizeMedium;
-          final tint = isLiked ? AppColors.pink : (color ?? context.adaptiveColor);
+          final tint = isLiked ? AppColors.red : (color ?? context.adaptiveColor);
           final icon = isLiked
               ? Assets.icons.heartFilled
               : Assets.icons.heartLined;
