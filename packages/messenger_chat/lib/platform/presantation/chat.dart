@@ -747,10 +747,17 @@ class _MessengerChatState extends State<MessengerChat> with WidgetsBindingObserv
                       ),
                       // Keyboard spacer. It also held the emoji panel, which
                       // was built under the keyboard every time it opened.
+                      // With the keyboard closed it keeps the field above
+                      // what the phone draws at the bottom (the iPhone's
+                      // home indicator, Android 15+'s navigation bar): the
+                      // field sat 12 px from the edge, under it.
                       Builder(
                         builder: (context) => AnimatedContainer(
                           duration: const Duration(milliseconds: 200),
-                          height: MediaQuery.viewInsetsOf(context).bottom,
+                          height: math.max(
+                            MediaQuery.viewInsetsOf(context).bottom,
+                            MediaQuery.viewPaddingOf(context).bottom,
+                          ),
                         ),
                       ),
                     ],

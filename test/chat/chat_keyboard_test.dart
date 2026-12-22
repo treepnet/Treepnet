@@ -52,9 +52,11 @@ class _FakeTransport implements ChatTransport {
   Future<void> dispose() async => _events.close();
 }
 
-/// In a chat on iPhone, the keyboard (which has no key to put it away: the
-/// field takes new lines) stayed over the thread until the chat was left.
-/// A tap on the messages, or scrolling them, puts it away now.
+/// A chat's field and its keyboard. On iPhone the keyboard (which has no key
+/// to put it away: the field takes new lines) stayed over the thread until
+/// the chat was left: a tap on the messages, or scrolling them, puts it away
+/// now. And the field stood under the home indicator (Android 15+: under the
+/// navigation bar).
 void main() {
   setUp(() async {
     await MessengerChat.init(
@@ -140,6 +142,33 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.newline);
     await tester.pump();
     expect(typing(tester), isTrue);
+    await close(tester);
+  });
+
+  testWidgets('the field stands above the home indicator', (tester) async {
+    // A Face ID iPhone: 440 x 956 pt at 3x, 34 pt at the bottom.
+    tester.view
+      ..devicePixelRatio = 3
+      ..physicalSize = const Size(1320, 2868)
+      ..viewPadding = const FakeViewPadding(bottom: 102)
+      ..padding = const FakeViewPadding(bottom: 102);
+    addTearDown(tester.view.reset);
+    await open(tester);
+    expect(
+      tester.getRect(find.byType(EditableText)).bottom,
+      lessThanOrEqualTo(956 - 34),
+    );
+
+    // The keyboard up (336 pt): the field on it, as before.
+    tester.view
+      ..viewInsets = const FakeViewPadding(bottom: 1008)
+      ..padding = FakeViewPadding.zero;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    final field = tester.getRect(find.byType(EditableText));
+    expect(field.bottom, lessThanOrEqualTo(956 - 336));
+    // Not lifted by the home indicator on top of the keyboard.
+    expect(field.bottom, greaterThan(956 - 336 - 34));
     await close(tester);
   });
 }
