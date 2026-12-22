@@ -153,6 +153,15 @@ class CommentsListView extends StatelessWidget {
   final PostBlock post;
   final ScrollController scrollController;
 
+  /// Each comment's row, by its id: worked out once per list, not for every
+  /// row looked up.
+  static Map<String, int> _indexOf(List<Comment> comments) =>
+      _indexes[comments] ??= {
+        for (final (index, comment) in comments.indexed) comment.id: index,
+      };
+
+  static final _indexes = Expando<Map<String, int>>();
+
   @override
   Widget build(BuildContext context) {
     final comments = context.select((CommentsBloc bloc) => bloc.state.comments);
@@ -164,10 +173,20 @@ class CommentsListView extends StatelessWidget {
         if (comments.isNotEmpty)
           SliverList.builder(
             itemCount: comments.length,
+            // Each row is its comment's (keyed by id) and moves with it when
+            // one above goes (deleted, a block): kept by position, a row
+            // went on liking, deleting and showing the replies of the comment
+            // that used to be there.
+            findChildIndexCallback: (key) =>
+                key is ValueKey<String> ? _indexOf(comments)[key.value] : null,
             itemBuilder: (context, index) {
               final comment = comments[index];
 
-              return CommentView(comment: comment, post: post);
+              return CommentView(
+                key: ValueKey(comment.id),
+                comment: comment,
+                post: post,
+              );
             },
           )
         // Not "No comments" while they are still on their way.

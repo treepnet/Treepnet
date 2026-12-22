@@ -581,6 +581,11 @@ class _PostsPageState extends State<PostsPage>
                   final multiMedia = block.media.length > 1;
 
                   return PostPopup(
+                    // A tile stays its post's when the grid shifts (a post
+                    // published or deleted): its long-press like and save
+                    // went to the post that used to be there. As Trends'
+                    // and a place's grids.
+                    key: ValueKey(block.id),
                     block: block,
                     index: index,
                     // The profile already shows whose posts these are.

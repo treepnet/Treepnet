@@ -138,9 +138,14 @@ class _RepliedCommentsState extends State<RepliedComments> {
     if (repliedComments == null) return const SizedBox.shrink();
     return Column(
       children: repliedComments
+          // Keyed as the comments are: a reply's row stays its own when one
+          // above it goes.
           .map(
-            (repliedComment) =>
-                RepliedComment(comment: repliedComment, post: widget.post),
+            (repliedComment) => RepliedComment(
+              key: ValueKey(repliedComment.id),
+              comment: repliedComment,
+              post: widget.post,
+            ),
           )
           .toList(),
     );
