@@ -2,6 +2,7 @@ import 'package:app_ui/app_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:treepnet/app/app.dart';
+import 'package:treepnet/app/features/app_features.dart';
 import 'package:treepnet/comments/comments.dart';
 import 'package:treepnet/l10n/l10n.dart';
 import 'package:treepnet/feed/feed.dart';
@@ -162,6 +163,7 @@ class _PostLargeViewState extends State<PostLargeView> {
     );
     // The new feed and Trends' Maps tab: the author's globe, facing the
     // post's place, in place of the photos, the post's buttons on its card.
+    final saving = AppFeatures.isOnIn(context, AppFeature.savedPosts);
     // Built again when its style changes (see FeedGlobeMode.of).
     final globeMode = FeedGlobeMode.of(context);
     final globe = globeMode != null;
@@ -173,7 +175,10 @@ class _PostLargeViewState extends State<PostLargeView> {
       likePost: () => bloc.add(const PostLikeRequested()),
       likeByDoubleTap: () => bloc.add(const PostLikeRequested(liked: true)),
       isBookmarked: isBookmarked,
-      bookmarkPost: () => bloc.add(const PostBookmarkRequested()),
+      // None when saving is switched off (AppFeatures).
+      bookmarkPost: saving
+          ? () => bloc.add(const PostBookmarkRequested())
+          : null,
       isFollowed: isOwner || (isFollowed ?? true),
       follow: () =>
           bloc.add(PostAuthorFollowRequested(authorId: widget.block.author.id)),

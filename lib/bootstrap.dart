@@ -15,6 +15,7 @@ import 'package:powersync_repository/powersync_repository.dart';
 import 'package:shared/shared.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:token_storage/token_storage.dart';
+import 'package:treepnet/app/features/app_features.dart';
 import 'package:treepnet/app/services/fresh_install.dart';
 import 'package:treepnet/app/services/media_upload_queue.dart';
 import 'package:treepnet/feed/feed_mode.dart';
@@ -112,6 +113,8 @@ Future<void> bootstrap(
       HydratedBloc.storage = settings;
       // The feed picked before, before the first frame.
       FeedModeStore.restore(sharedPreferences);
+      // The features the server last switched off, before the first frame.
+      AppFeatures.restore(sharedPreferences);
 
       // Firebase Cloud Messaging (push). Push is NOT needed to render the first
       // screen, so keep it OFF the startup critical path: a slow or hanging

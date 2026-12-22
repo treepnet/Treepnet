@@ -30,7 +30,9 @@ class PostFooter extends StatelessWidget {
   final ValueNotifier<int> indicatorValue;
   final bool isLiked;
   final bool isBookmarked;
-  final VoidCallback bookmarkPost;
+
+  /// Null: no bookmark (saving switched off).
+  final VoidCallback? bookmarkPost;
   final int commentsCount;
   final VoidCallback likePost;
   final List<String> mediasUrl;
@@ -109,14 +111,15 @@ class PostFooter extends StatelessWidget {
                   count: commentsCount,
                   icon: _FigmaIcon(asset: Assets.icons.commentLined),
                 ),
-                _PostAction(
-                  onTap: bookmarkPost,
-                  icon: _FigmaIcon(
-                    asset: isBookmarked
-                        ? Assets.icons.savedFilled
-                        : Assets.icons.savedLined,
+                if (bookmarkPost case final bookmarkPost?)
+                  _PostAction(
+                    onTap: bookmarkPost,
+                    icon: _FigmaIcon(
+                      asset: isBookmarked
+                          ? Assets.icons.savedFilled
+                          : Assets.icons.savedLined,
+                    ),
                   ),
-                ),
               ],
             ),
           ),

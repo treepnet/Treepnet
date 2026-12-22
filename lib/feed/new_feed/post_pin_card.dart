@@ -4,6 +4,7 @@ import 'package:app_ui/app_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:instagram_blocks_ui/instagram_blocks_ui.dart';
 import 'package:shared/shared.dart';
+import 'package:treepnet/app/features/app_features.dart';
 import 'package:treepnet/feed/new_feed/pin_card_place.dart';
 import 'package:treepnet/feed/post/widgets/post_popup_dialog.dart'
     show LikeAnimatedIcon;
@@ -252,16 +253,21 @@ class PostPinCard extends StatelessWidget {
                           countSize: countSize,
                           count: commentsCount,
                         ),
-                        _button(
+                        // None when saving is switched off (AppFeatures).
+                        if (AppFeatures.isOnIn(
                           context,
-                          'Save',
-                          onSaveTap,
-                          isBookmarked
-                              ? Assets.icons.savedFilled
-                              : Assets.icons.savedLined,
-                          size: icon,
-                          countSize: countSize,
-                        ),
+                          AppFeature.savedPosts,
+                        ))
+                          _button(
+                            context,
+                            'Save',
+                            onSaveTap,
+                            isBookmarked
+                                ? Assets.icons.savedFilled
+                                : Assets.icons.savedLined,
+                            size: icon,
+                            countSize: countSize,
+                          ),
                       ],
                     ),
                   ),

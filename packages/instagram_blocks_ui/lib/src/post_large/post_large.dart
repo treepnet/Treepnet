@@ -71,7 +71,10 @@ class PostLarge extends StatefulWidget {
   /// (before the first one shows) doesn't unlike; defaults to [likePost].
   final VoidCallback? likeByDoubleTap;
   final bool isBookmarked;
-  final VoidCallback bookmarkPost;
+
+  /// Saves the post, or takes it back. Null: no saving (the app has it
+  /// switched off), no bookmark under the post.
+  final VoidCallback? bookmarkPost;
   final int commentsCount;
   final bool enableFollowButton;
   final BlockActionCallback onPressed;

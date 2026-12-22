@@ -9,6 +9,7 @@ import 'package:instagram_blocks_ui/instagram_blocks_ui.dart';
 import 'package:posts_repository/posts_repository.dart';
 import 'package:shared/shared.dart';
 import 'package:treepnet/app/app.dart';
+import 'package:treepnet/app/features/app_features.dart';
 import 'package:treepnet/app/services/pager.dart';
 import 'package:treepnet/l10n/l10n.dart';
 import 'package:treepnet/settings/view/referral_badge.dart';
@@ -50,9 +51,14 @@ class _SavedPostsPageState extends State<SavedPostsPage> {
   StreamSubscription<List<User>>? _profilesSub;
   List<User>? _profiles;
 
+  /// Whether saving posts is on (AppFeatures), as the page opened: when off,
+  /// the page is the saved profiles alone, and no saved post is read.
+  final _withPosts = AppFeatures.isOn(AppFeature.savedPosts);
+
   @override
   void initState() {
     super.initState();
+    if (!_withPosts) return;
     unawaited(_posts.refresh());
     _savedSub = context.read<PostsRepository>().savedPostIds().listen((ids) {
       if (_posts.loading) return;
@@ -89,8 +95,9 @@ class _SavedPostsPageState extends State<SavedPostsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final withPosts = _withPosts;
     return DefaultTabController(
-      length: 2,
+      length: withPosts ? 2 : 1,
       child: TreepNetAmbientBackground(
         child: AppScaffold(
           backgroundColor: Colors.transparent,
@@ -113,19 +120,23 @@ class _SavedPostsPageState extends State<SavedPostsPage> {
                 color: context.colorScheme.onSurface,
               ),
             ),
-            bottom: TabBar(
-              tabs: [
-                Tab(text: context.l10n.postsText),
-                Tab(text: context.l10n.profileText),
-              ],
-            ),
+            bottom: withPosts
+                ? TabBar(
+                    tabs: [
+                      Tab(text: context.l10n.postsText),
+                      Tab(text: context.l10n.profileText),
+                    ],
+                  )
+                : null,
           ),
-          body: TabBarView(
-            children: [
-              _postsTab(context),
-              _profilesTab(context),
-            ],
-          ),
+          body: withPosts
+              ? TabBarView(
+                  children: [
+                    _postsTab(context),
+                    _profilesTab(context),
+                  ],
+                )
+              : _profilesTab(context),
         ),
       ),
     );

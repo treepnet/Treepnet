@@ -6,6 +6,7 @@ import 'package:bloc/bloc.dart';
 import 'package:json_annotation/json_annotation.dart';
 import 'package:posts_repository/posts_repository.dart';
 import 'package:shared/shared.dart';
+import 'package:treepnet/app/features/app_features.dart';
 import 'package:user_repository/user_repository.dart';
 
 part 'post_bloc.g.dart';
@@ -74,6 +75,8 @@ class PostBloc extends Bloc<PostEvent, PostState> {
     PostBookmarkRequested event,
     Emitter<PostState> emit,
   ) async {
+    // Saving switched off (AppFeatures): nothing is saved, from anywhere.
+    if (!AppFeatures.isOn(AppFeature.savedPosts)) return;
     try {
       await _postsRepository.bookmarkPost(postId: id);
       emit(state.copyWith(status: PostStatus.success));

@@ -320,7 +320,9 @@ class _PostPopupState extends State<PopupModal>
           sharePosition.positionLeft - sharePosition.positionCenter - 12;
       _sharePostVisibility.value = true;
       _messageVisibility.value = true;
-    } else if (isInside(savePosition)) {
+    } else if (_saveKey.currentContext != null && isInside(savePosition)) {
+      // (No save button when saving is switched off: a finger at the
+      // screen's top left corner, where a missing one "is", saves nothing.)
       final saved = context.read<PostBloc>().state.isBookmarked;
       _messageText.value = saved ? l10n.removeFromSavedText : l10n.saveText;
       _messagePositionLeft.value =

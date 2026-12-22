@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:treepnet/app/features/app_features.dart';
 import 'package:treepnet/l10n/l10n.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -106,6 +107,8 @@ class _AppUpdateGateState extends State<AppUpdateGate>
 
       final response = await _dio.get<dynamic>(_configUrl);
       final config = response.data;
+      // The features it switches off (AppFeatures): all on unless it says.
+      if (config is Map) unawaited(AppFeatures.apply(config['features']));
       final entry = config is Map ? config[platform] : null;
       if (entry is! Map) return;
       final minBuild = _int(entry['minBuild']);

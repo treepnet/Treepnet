@@ -2,6 +2,7 @@ import 'package:app_ui/app_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:treepnet/app/app.dart';
+import 'package:treepnet/app/features/app_features.dart';
 import 'package:treepnet/feed/feed.dart';
 import 'package:treepnet/l10n/l10n.dart';
 import 'package:treepnet/selector/selector.dart';
@@ -58,6 +59,13 @@ class App extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Screens built again when the server switches a feature (AppFeatures).
+    return AppFeaturesScope(
+      child: _providers(),
+    );
+  }
+
+  Widget _providers() {
     return MultiRepositoryProvider(
       providers: [
         RepositoryProvider.value(value: userRepository),

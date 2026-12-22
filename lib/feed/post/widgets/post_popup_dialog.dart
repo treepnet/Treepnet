@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:treepnet/app/features/app_features.dart';
 import 'package:treepnet/feed/post/post.dart';
 import 'package:treepnet/settings/view/referral_badge.dart';
 import 'package:instagram_blocks_ui/instagram_blocks_ui.dart';
@@ -329,27 +330,29 @@ class PopupDialogFooter extends StatelessWidget {
                     ),
             ),
           ),
-          // Save, where an Options target sat that did nothing.
-          _tappable(
-            onSaveTap,
-            SizedBox(
-              key: saveKey,
-              child: BlocBuilder<PostBloc, PostState>(
-                buildWhen: (a, b) => a.isBookmarked != b.isBookmarked,
-                builder: (context, state) =>
-                    (state.isBookmarked
-                            ? Assets.icons.savedFilled
-                            : Assets.icons.savedLined)
-                        .svg(
-                          height: 28,
-                          colorFilter: ColorFilter.mode(
-                            context.adaptiveColor,
-                            BlendMode.srcIn,
+          // Save, where an Options target sat that did nothing; none when
+          // saving is switched off (AppFeatures).
+          if (AppFeatures.isOnIn(context, AppFeature.savedPosts))
+            _tappable(
+              onSaveTap,
+              SizedBox(
+                key: saveKey,
+                child: BlocBuilder<PostBloc, PostState>(
+                  buildWhen: (a, b) => a.isBookmarked != b.isBookmarked,
+                  builder: (context, state) =>
+                      (state.isBookmarked
+                              ? Assets.icons.savedFilled
+                              : Assets.icons.savedLined)
+                          .svg(
+                            height: 28,
+                            colorFilter: ColorFilter.mode(
+                              context.adaptiveColor,
+                              BlendMode.srcIn,
+                            ),
                           ),
-                        ),
+                ),
               ),
             ),
-          ),
         ],
       ),
     );
