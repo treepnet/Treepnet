@@ -97,6 +97,14 @@ class DmApi {
   Timer? _authRetryTimer;
   int _authRetries = 0;
 
+  /// How long a connected socket must go unrefused before the backend is
+  /// taken to have accepted its token, and [_authRetries] starts over. The
+  /// backend lets a socket connect first and checks the token after, so the
+  /// count used to go back to 0 on every "connected": a refused socket
+  /// retried every ~2.5 s for good and never reached its cap or its report.
+  static const _acceptedAfter = Duration(seconds: 10);
+  Timer? _acceptedTimer;
+
   /// The socket was closed on purpose while the app is in the background
   /// ([pause]); [resume] opens it again.
   bool _paused = false;
@@ -108,6 +116,7 @@ class DmApi {
     if (socket == null || _paused) return;
     _paused = true;
     _authRetryTimer?.cancel();
+    _acceptedTimer?.cancel();
     socket.disconnect();
   }
 
@@ -132,6 +141,8 @@ class DmApi {
   }
 
   void _retryAfterAuthError() {
+    // Refused: not accepted after all.
+    _acceptedTimer?.cancel();
     _refreshTokenOnConnect = true;
     // A few spaced tries (2 s, 4 s, 8 s); after that the next [connect] call —
     // opening the inbox or a thread — tries again.
@@ -146,9 +157,16 @@ class DmApi {
     final delay = Duration(seconds: 2 << _authRetries);
     _authRetries++;
     _authRetryTimer?.cancel();
-    _authRetryTimer = Timer(delay, () {
+    _authRetryTimer = Timer(delay, () async {
       final socket = _socket;
-      if (socket != null && socket.disconnected) socket.connect();
+      if (socket == null || !socket.disconnected) return;
+      // No token to show (offline, or signed out): it would only be refused
+      // again. The next [connect] (the app back, a thread opened) tries.
+      final token = await _token(forceRefresh: true);
+      if (token == null || !identical(socket, _socket)) return;
+      // Fresh already: the connect uses it as it is.
+      _refreshTokenOnConnect = false;
+      if (socket.disconnected) socket.connect();
     });
   }
 
@@ -221,12 +239,15 @@ class DmApi {
     );
 
     socket.onConnect((_) {
-      _authRetries = 0;
+      // Connected is not yet accepted (see [_acceptedAfter]).
+      _acceptedTimer?.cancel();
+      _acceptedTimer = Timer(_acceptedAfter, () => _authRetries = 0);
       _status = ChatConnectionStatus.connected;
       _events.add(const DmConnectionEvent(ChatConnectionStatus.connected));
       if (!completer.isCompleted) completer.complete();
     });
     socket.onDisconnect((_) {
+      _acceptedTimer?.cancel();
       _status = ChatConnectionStatus.disconnected;
       _events.add(const DmConnectionEvent(ChatConnectionStatus.disconnected));
     });
@@ -453,6 +474,7 @@ class DmApi {
 
   Future<void> dispose() async {
     _authRetryTimer?.cancel();
+    _acceptedTimer?.cancel();
     // Disconnects, closes its connection and drops every listener.
     _socket?.dispose();
     _socket = null;
