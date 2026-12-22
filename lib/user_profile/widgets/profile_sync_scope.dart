@@ -16,6 +16,13 @@ class ProfileSyncScope extends StatefulWidget {
   final String userId;
   final Widget child;
 
+  /// Completes once the profile [context] is under has come the first time
+  /// (see `SyncScope.synced`), or at once when there is none to wait for.
+  static Future<void> syncedOf(BuildContext context) {
+    final scope = context.findAncestorStateOfType<_ProfileSyncScopeState>();
+    return scope?._scope.synced ?? Future<void>.value();
+  }
+
   /// Only what a chat thread's header shows (card and stories), not the
   /// whole profile.
   final bool chatHeader;

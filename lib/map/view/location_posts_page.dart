@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:app_ui/app_ui.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -332,7 +334,7 @@ class _PostsTab extends StatefulWidget {
   State<_PostsTab> createState() => _PostsTabState();
 }
 
-class _PostsTabState extends State<_PostsTab> {
+class _PostsTabState extends State<_PostsTab> with _Arrival {
   late final Stream<List<Post>> _posts = widget.openStream();
 
   /// Have we seen posts here at least once? A place that opens empty was always
@@ -376,7 +378,7 @@ class _PostsTabState extends State<_PostsTab> {
       stream: _posts,
       builder: (context, snapshot) {
         final items = snapshot.data;
-        if (items == null) {
+        if (items == null || (items.isEmpty && !arrived)) {
           return const Center(child: CircularProgressIndicator(strokeWidth: 2));
         }
         if (items.isNotEmpty) {
@@ -431,6 +433,37 @@ class _PostsTabState extends State<_PostsTab> {
         );
       },
     );
+  }
+}
+
+/// Whether the place's owner's things have come (see [ProfileSyncScope]).
+/// Someone the user doesn't follow has nothing on the phone until their
+/// profile syncs, and a tab said "No posts here" meanwhile, though the pin
+/// had them; now it waits, up to [_arrivalWait] (offline it would never
+/// end).
+mixin _Arrival<T extends StatefulWidget> on State<T> {
+  static const _arrivalWait = Duration(seconds: 10);
+
+  bool arrived = false;
+  Timer? _wait;
+
+  @override
+  void initState() {
+    super.initState();
+    _wait = Timer(_arrivalWait, _arrive);
+    unawaited(ProfileSyncScope.syncedOf(context).then((_) => _arrive()));
+  }
+
+  void _arrive() {
+    _wait?.cancel();
+    if (!mounted || arrived) return;
+    setState(() => arrived = true);
+  }
+
+  @override
+  void dispose() {
+    _wait?.cancel();
+    super.dispose();
   }
 }
 
@@ -526,7 +559,7 @@ class _StoriesTab extends StatefulWidget {
   State<_StoriesTab> createState() => _StoriesTabState();
 }
 
-class _StoriesTabState extends State<_StoriesTab> {
+class _StoriesTabState extends State<_StoriesTab> with _Arrival {
   /// Opened once: PowerSync's `watch` allows a single listener, and rebuilding
   /// it inside `build` threw as soon as pinning a story wrote to the table.
   late final Stream<List<Story>> _stories = context
@@ -544,7 +577,7 @@ class _StoriesTabState extends State<_StoriesTab> {
       stream: _stories,
       builder: (context, snapshot) {
         final stories = snapshot.data;
-        if (stories == null) {
+        if (stories == null || (stories.isEmpty && !arrived)) {
           return const Center(child: CircularProgressIndicator(strokeWidth: 2));
         }
         if (stories.isEmpty) {
