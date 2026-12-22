@@ -15,7 +15,9 @@ import 'package:user_repository/user_repository.dart';
 /// The feed's header from the design: two centered tabs — `Posts` and
 /// `Stories` — with the active one underlined, a notification bell pinned
 /// to the right and, on Posts only, the switch between the usual feed and
-/// the new one pinned to the left. Replaces the old logo app bar.
+/// the new one pinned to the left. While stories are switched off there is
+/// nothing to switch between, so the app's name stands in the middle in
+/// their place.
 class FeedTopBar extends StatelessWidget {
   const FeedTopBar({
     required this.currentTab,
@@ -31,8 +33,8 @@ class FeedTopBar extends StatelessWidget {
 
   final ValueSetter<int> onTabChanged;
 
-  /// Whether the Stories tab is there (not while stories are switched off:
-  /// Posts alone).
+  /// Whether the tabs are there (not while stories are switched off: the
+  /// app's name instead).
   final bool showStories;
 
   /// The feed the Posts tab shows, and where a pick on the switch goes.
@@ -77,24 +79,24 @@ class FeedTopBar extends StatelessWidget {
               child: Center(
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      TopBarTab(
-                        label: context.l10n.postsText,
-                        isActive: currentTab == 0,
-                        onTap: () => onTabChanged(0),
-                      ),
-                      if (showStories) ...[
-                        const Gap.h(AppSpacing.xlg),
-                        TopBarTab(
-                          label: context.l10n.storiesText,
-                          isActive: currentTab == 1,
-                          onTap: () => onTabChanged(1),
-                        ),
-                      ],
-                    ],
-                  ),
+                  child: showStories
+                      ? Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            TopBarTab(
+                              label: context.l10n.postsText,
+                              isActive: currentTab == 0,
+                              onTap: () => onTabChanged(0),
+                            ),
+                            const Gap.h(AppSpacing.xlg),
+                            TopBarTab(
+                              label: context.l10n.storiesText,
+                              isActive: currentTab == 1,
+                              onTap: () => onTabChanged(1),
+                            ),
+                          ],
+                        )
+                      : const _Wordmark(),
                 ),
               ),
             ),
@@ -245,6 +247,28 @@ class _BellIconState extends State<_BellIcon> {
             child: icon,
           );
         },
+      ),
+    );
+  }
+}
+
+/// The app's name, in its own lettering, where the tabs stood.
+class _Wordmark extends StatelessWidget {
+  const _Wordmark();
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      header: true,
+      child: const Text(
+        'Treepnet',
+        style: TextStyle(
+          fontFamily: FontFamily.lobster,
+          package: 'app_ui',
+          fontSize: 30,
+          height: 1,
+          color: AppColors.white,
+        ),
       ),
     );
   }

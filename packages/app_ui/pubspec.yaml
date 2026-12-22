@@ -53,6 +53,9 @@ flutter:
           weight: 300
         - asset: assets/fonts/Inter-ExtraLight.ttf
           weight: 200
+    - family: Lobster
+      fonts:
+        - asset: assets/fonts/Lobster-Regular.ttf
     - family: Montserrat
       fonts:
         - asset: assets/fonts/Montserrat-Medium.ttf

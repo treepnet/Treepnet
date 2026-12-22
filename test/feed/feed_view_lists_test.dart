@@ -225,14 +225,14 @@ void main() {
     expect(find.byType(FeedModeSwitch), findsOneWidget);
   });
 
-  testWidgets('stories switched off: no Stories tab, nor its page', (
-    tester,
-  ) async {
+  testWidgets('stories switched off: no tabs, nor the Stories page; the '
+      "app's name in their place", (tester) async {
     AppFeatures.off.value = {AppFeature.stories};
     await pump(tester);
     final l10n = tester.element(find.byType(FeedView)).l10n;
     expect(find.text(l10n.storiesText), findsNothing);
-    expect(find.text(l10n.postsText), findsOneWidget);
+    expect(find.text(l10n.postsText), findsNothing);
+    expect(find.text('Treepnet'), findsOneWidget);
     final pages = tester.widget<PageView>(find.byType(PageView).first);
     expect(
       (pages.childrenDelegate as SliverChildListDelegate).children,
@@ -245,6 +245,8 @@ void main() {
     await pump(tester);
     final l10n = tester.element(find.byType(FeedView)).l10n;
     expect(find.text(l10n.storiesText), findsOneWidget);
+    expect(find.text(l10n.postsText), findsOneWidget);
+    expect(find.text('Treepnet'), findsNothing);
     final pages = tester.widget<PageView>(find.byType(PageView).first);
     expect(
       (pages.childrenDelegate as SliverChildListDelegate).children,
