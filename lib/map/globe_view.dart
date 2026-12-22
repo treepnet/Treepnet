@@ -5,7 +5,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:app_ui/app_ui.dart';
-import 'package:flutter/foundation.dart' show setEquals;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, setEquals;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -909,7 +909,31 @@ class _GlobeViewState extends State<GlobeView>
   // vertically, and a scale recogniser only wins the gesture arena after a
   // 36 px slop — the page's vertical drag (18 px) won first, so dragging the
   // globe scrolled the whole profile instead. An EagerGestureRecognizer claims
-  // every pointer that lands on the globe, and these handlers do the rest.
+  // every pointer that lands on the globe, and these handlers do the rest —
+  // all but one going down where iOS's back swipe starts ([_leftToBackSwipe]).
+
+  /// How wide iOS's back swipe is at the screen's leading edge (Flutter's
+  /// Cupertino page: 20, or the safe area there if that is wider).
+  static const double _backSwipeWidth = 20;
+
+  /// A finger going down at the screen's leading edge, on an iPhone page that
+  /// can go back: it is the back swipe's, not the globe's. The globe claims
+  /// every touch on it, so a swipe back from someone's profile, which opens
+  /// on the globe, turned the globe instead.
+  bool _leftToBackSwipe(PointerDownEvent e) {
+    if (!mounted || defaultTargetPlatform != TargetPlatform.iOS) return false;
+    final route = ModalRoute.of(context);
+    if (route is! PageRoute || !route.popGestureEnabled) return false;
+    final padding = MediaQuery.paddingOf(context);
+    return switch (Directionality.of(context)) {
+      TextDirection.ltr =>
+        e.position.dx < math.max(_backSwipeWidth, padding.left),
+      TextDirection.rtl =>
+        e.position.dx >
+            MediaQuery.sizeOf(context).width -
+                math.max(_backSwipeWidth, padding.right),
+    };
+  }
 
   void _stopMotion() {
     final wasFlying = _panTarget != null;
@@ -941,7 +965,7 @@ class _GlobeViewState extends State<GlobeView>
   // finger (a new map for it): what is left of it touches nothing.
 
   void _onPointerDown(PointerDownEvent e) {
-    if (!mounted) return;
+    if (!mounted || _leftToBackSwipe(e)) return;
     _pointers[e.pointer] = e.localPosition;
     _stopMotion();
     if (_ticker?.isActive ?? false) _ticker!.stop();
@@ -1284,10 +1308,11 @@ class _GlobeViewState extends State<GlobeView>
                 return RawGestureDetector(
                   behavior: HitTestBehavior.opaque,
                   gestures: <Type, GestureRecognizerFactory>{
-                    EagerGestureRecognizer:
-                        GestureRecognizerFactoryWithHandlers<
-                          EagerGestureRecognizer
-                        >(EagerGestureRecognizer.new, (_) {}),
+                    _GlobeClaim:
+                        GestureRecognizerFactoryWithHandlers<_GlobeClaim>(
+                          () => _GlobeClaim(leaves: _leftToBackSwipe),
+                          (_) {},
+                        ),
                   },
                   child: Listener(
                     behavior: HitTestBehavior.opaque,
@@ -1318,6 +1343,19 @@ class _GlobeViewState extends State<GlobeView>
       ),
     );
   }
+}
+
+/// Claims every pointer on the globe at once, as [EagerGestureRecognizer]
+/// does (so the page never scrolls under a drag on it), but one that
+/// [leaves] says is the page's.
+class _GlobeClaim extends EagerGestureRecognizer {
+  _GlobeClaim({required this.leaves});
+
+  final bool Function(PointerDownEvent event) leaves;
+
+  @override
+  bool isPointerAllowed(PointerDownEvent event) =>
+      !leaves(event) && super.isPointerAllowed(event);
 }
 
 /// The globe's +, − and "my location" buttons, as [GlobeView.showButtons]

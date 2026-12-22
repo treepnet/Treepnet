@@ -3,6 +3,8 @@
 import 'dart:async';
 
 import 'package:animations/animations.dart';
+import 'package:flutter/cupertino.dart' show CupertinoPage;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:treepnet/app/app.dart';
@@ -56,6 +58,38 @@ CreateStoryProps? _lastCreateStoryProps;
 /// cached — only reachable by an unexpected cold entry (these routes are always
 /// pushed, so in practice the cache is populated first). Leaves immediately
 /// rather than rendering a broken page or crashing.
+/// A screen pushed over another. On iOS the platform's own page: it slides
+/// in from the right and a swipe from the left edge goes back, as on any
+/// iPhone screen (a [CustomTransitionPage] has no back swipe: profiles,
+/// posts and search had none, the chat and settings had). Elsewhere
+/// [transition], or none.
+Page<void> _pushedPage(
+  GoRouterState state, {
+  required Widget child,
+  RouteTransitionsBuilder? transition,
+}) {
+  if (defaultTargetPlatform == TargetPlatform.iOS) {
+    return CupertinoPage<void>(key: state.pageKey, child: child);
+  }
+  if (transition == null) {
+    return NoTransitionPage<void>(key: state.pageKey, child: child);
+  }
+  return CustomTransitionPage<void>(
+    key: state.pageKey,
+    child: child,
+    transitionsBuilder: transition,
+  );
+}
+
+/// The material shared-axis transition of [type].
+RouteTransitionsBuilder _sharedAxis(SharedAxisTransitionType type) =>
+    (context, animation, secondaryAnimation, child) => SharedAxisTransition(
+      animation: animation,
+      secondaryAnimation: secondaryAnimation,
+      transitionType: type,
+      child: child,
+    );
+
 class _MissingRouteData extends StatefulWidget {
   const _MissingRouteData();
 
@@ -128,8 +162,9 @@ class AppRouter {
           final userId = state.pathParameters['user_id']!;
           final props = state.extra as UserProfileProps?;
 
-          return CustomTransitionPage(
-            key: state.pageKey,
+          return _pushedPage(
+            state,
+            transition: _sharedAxis(SharedAxisTransitionType.horizontal),
             child: BlocProvider(
               create: (context) => CreateStoriesBloc(
                 mediaUploadQueue: context.read<MediaUploadQueue>(),
@@ -139,15 +174,6 @@ class AppRouter {
                 props: props ?? const UserProfileProps.build(),
               ),
             ),
-            transitionsBuilder:
-                (context, animation, secondaryAnimation, child) {
-                  return SharedAxisTransition(
-                    animation: animation,
-                    secondaryAnimation: secondaryAnimation,
-                    transitionType: SharedAxisTransitionType.horizontal,
-                    child: child,
-                  );
-                },
           );
         },
       ),
@@ -158,18 +184,10 @@ class AppRouter {
         pageBuilder: (context, state) {
           final id = state.pathParameters['id'];
 
-          return CustomTransitionPage(
-            key: state.pageKey,
+          return _pushedPage(
+            state,
+            transition: _sharedAxis(SharedAxisTransitionType.vertical),
             child: PostPreviewPage(id: id ?? ''),
-            transitionsBuilder:
-                (context, animation, secondaryAnimation, child) {
-                  return SharedAxisTransition(
-                    animation: animation,
-                    secondaryAnimation: secondaryAnimation,
-                    transitionType: SharedAxisTransitionType.vertical,
-                    child: child,
-                  );
-                },
           );
         },
       ),
@@ -187,7 +205,7 @@ class AppRouter {
           }
           _lastEditPost = post;
 
-          return NoTransitionPage(child: PostEditPage(post: post));
+          return _pushedPage(state, child: PostEditPage(post: post));
         },
       ),
       GoRoute(
@@ -274,10 +292,8 @@ class AppRouter {
                     name: AppRoutes.search.name,
                     path: AppRoutes.search.name,
                     parentNavigatorKey: _rootNavigatorKey,
-                    pageBuilder: (context, state) => NoTransitionPage(
-                      key: state.pageKey,
-                      child: const SearchPage(),
-                    ),
+                    pageBuilder: (context, state) =>
+                        _pushedPage(state, child: const SearchPage()),
                   ),
                 ],
               ),
@@ -392,27 +408,15 @@ class AppRouter {
                           }
                           _lastPublishProps = props;
 
-                          return CustomTransitionPage(
-                            key: state.pageKey,
+                          return _pushedPage(
+                            state,
+                            transition: _sharedAxis(
+                              SharedAxisTransitionType.horizontal,
+                            ),
                             child: _ForgetPublishProps(
                               props: props,
                               child: CreatePostPage(props: props),
                             ),
-                            transitionsBuilder:
-                                (
-                                  context,
-                                  animation,
-                                  secondaryAnimation,
-                                  child,
-                                ) {
-                                  return SharedAxisTransition(
-                                    animation: animation,
-                                    secondaryAnimation: secondaryAnimation,
-                                    transitionType:
-                                        SharedAxisTransitionType.horizontal,
-                                    child: child,
-                                  );
-                                },
                           );
                         },
                       ),
@@ -469,19 +473,12 @@ class AppRouter {
                     name: AppRoutes.editProfile.name,
                     parentNavigatorKey: _rootNavigatorKey,
                     pageBuilder: (context, state) {
-                      return CustomTransitionPage(
-                        key: state.pageKey,
+                      return _pushedPage(
+                        state,
+                        transition: _sharedAxis(
+                          SharedAxisTransitionType.vertical,
+                        ),
                         child: const UserProfileEdit(),
-                        transitionsBuilder:
-                            (context, animation, secondaryAnimation, child) {
-                              return SharedAxisTransition(
-                                animation: animation,
-                                secondaryAnimation: secondaryAnimation,
-                                transitionType:
-                                    SharedAxisTransitionType.vertical,
-                                child: child,
-                              );
-                            },
                       );
                     },
                     routes: [
@@ -537,8 +534,11 @@ class AppRouter {
                                       : 0))
                               .clamp(0, 1);
 
-                      return CustomTransitionPage(
-                        key: state.pageKey,
+                      return _pushedPage(
+                        state,
+                        transition: _sharedAxis(
+                          SharedAxisTransitionType.horizontal,
+                        ),
                         child: BlocProvider(
                           create: (context) =>
                               UserProfileBloc(
@@ -557,16 +557,6 @@ class AppRouter {
                                 ),
                           child: UserProfileStatistics(tabIndex: tabIndex),
                         ),
-                        transitionsBuilder:
-                            (context, animation, secondaryAnimation, child) {
-                              return SharedAxisTransition(
-                                animation: animation,
-                                secondaryAnimation: secondaryAnimation,
-                                transitionType:
-                                    SharedAxisTransitionType.horizontal,
-                                child: child,
-                              );
-                            },
                       );
                     },
                   ),
