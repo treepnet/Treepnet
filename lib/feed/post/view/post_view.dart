@@ -13,6 +13,7 @@ import 'package:treepnet/stories/stories.dart';
 import 'package:treepnet/user_profile/user_profile.dart';
 import 'package:treepnet/feed/new_feed/feed_post_globe.dart';
 import 'package:treepnet/feed/new_feed/feed_post_line.dart';
+import 'package:treepnet/feed/new_feed/feed_post_place.dart';
 import 'package:go_router/go_router.dart';
 import 'package:instagram_blocks_ui/instagram_blocks_ui.dart' hide VideoPlayer;
 import 'package:posts_repository/posts_repository.dart';
@@ -194,7 +195,14 @@ class _PostLargeViewState extends State<PostLargeView> {
           ? PostWishlistAction(block: widget.block)
           : null,
       authorBadge: TravelTierBadge.tier(authorTier),
-      authorSubtitle: _AuthorLocationCount(count: authorPlaces),
+      // Home: the author's locations are over their globe, and under their
+      // name is the post's place (none in Trends' look: no one post in
+      // front, no one place).
+      authorSubtitle: (globeMode?.locationsOnGlobe ?? false)
+          ? (globeMode!.placeUnderName
+                ? FeedPostPlace(block: widget.block)
+                : null)
+          : _AuthorLocationCount(count: authorPlaces),
       mediaReplacement: globe
           // The likes and wishlist counts are the globe card's alone: only
           // it rebuilds when someone likes the post (the usual card shows
@@ -228,6 +236,7 @@ class _PostLargeViewState extends State<PostLargeView> {
                 onCommentsTap: (block) =>
                     _openComments(context, showFullSized: true, block: block),
                 onSaveTap: () => bloc.add(const PostBookmarkRequested()),
+                authorPlaces: authorPlaces,
               ),
             )
           : null,

@@ -676,37 +676,84 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
-  testWidgets("its country and city on the globe, bottom left, level with "
-      'the back-to-the-post button', (tester) async {
-    final placed = PostLargeBlock(
-      id: 'post-1',
-      author: _post.author,
-      createdAt: DateTime(2026),
-      media: _post.media,
-      caption: '',
-      location: 'Tashkent',
-    );
+  testWidgets('Home: their locations too, after their countries and '
+      'regions; no place on the globe (under the name)', (tester) async {
     await pump(
       tester,
       Align(
         alignment: Alignment.topLeft,
-        child: SizedBox(width: 300, child: FeedPostGlobe(block: placed)),
+        child: SizedBox(
+          width: 300,
+          child: FeedGlobeMode(
+            home: true,
+            child: FeedPostGlobe(block: _post, authorPlaces: 7),
+          ),
+        ),
       ),
     );
     await tester.pump();
-    final box = tester.getRect(find.byType(FeedPostGlobe));
-    final place = find.descendant(
-      of: find.byType(FeedPostGlobe),
-      matching: find.byType(FeedPostPlace),
+    expect(find.text('1 country · 1 region · 7 locations'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(FeedPostGlobe),
+        matching: find.byType(FeedPostPlace),
+      ),
+      findsNothing,
     );
-    expect(place, findsOneWidget);
-    expect(find.text('Tashkent'), findsOneWidget);
-    final back = tester.getCenter(find.byIcon(Icons.my_location));
-    final line = tester.getRect(place);
-    expect(line.left, closeTo(box.left + 8, 0.5));
-    expect(line.center.dy, closeTo(back.dy, 0.5));
-    // Clear of the buttons' column.
-    expect(line.right, lessThan(tester.getRect(find.byIcon(Icons.add)).left));
+    expect(find.text('Tashkent'), findsNothing);
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets("elsewhere (Trends' Maps): no locations over the globe", (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      Align(
+        alignment: Alignment.topLeft,
+        child: SizedBox(
+          width: 300,
+          child: FeedGlobeMode(
+            style: FeedGlobeStyle.photos,
+            child: FeedPostGlobe(block: _post, authorPlaces: 7),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('1 country · 1 region'), findsOneWidget);
+    expect(find.textContaining('locations'), findsNothing);
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('a long count ends in "…", never wider than the globe', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      Align(
+        alignment: Alignment.topLeft,
+        child: SizedBox(
+          width: 120,
+          child: FeedGlobeMode(
+            home: true,
+            child: FeedPostGlobe(block: _post, authorPlaces: 1234567),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    final box = tester.getRect(find.byType(FeedPostGlobe));
+    final badge = tester.getRect(
+      find
+          .descendant(
+            of: find.byType(TravelCountBadge),
+            matching: find.byType(Container),
+          )
+          .first,
+    );
+    expect(badge.right, lessThanOrEqualTo(box.right - 8 + 0.5));
     await tester.pump(const Duration(seconds: 1));
   });
 

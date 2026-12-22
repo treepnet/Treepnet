@@ -6,8 +6,8 @@ import 'package:flutter/widgets.dart';
 enum FeedGlobeStyle {
   /// The new feed: the post on the globe as its small card (photo,
   /// buttons, an arrow down to its pin), the author's other posts round it
-  /// as their small photos; its country and city in the globe's corner; its
-  /// description beside the arrows under the globe.
+  /// as their small photos; its country and city under its author's name;
+  /// its description beside the arrows under the globe.
   card,
 
   /// Trends' Maps tab: every post of the author as its small photo on its
@@ -19,7 +19,8 @@ enum FeedGlobeStyle {
   /// posts are (the new feed: as its card).
   bool get photosOnPins => this == photos;
 
-  /// The post's country and city on its globe, in the bottom left corner.
+  /// One post in front (its card), so one place: its country and city
+  /// under its author's name (Trends' look has neither).
   bool get showPlace => this == card;
 
   /// The new feed's style for someone following [count] people: Trends'
@@ -38,6 +39,7 @@ class FeedGlobeMode extends InheritedWidget {
   const FeedGlobeMode({
     required super.child,
     this.style = FeedGlobeStyle.card,
+    this.home = false,
     this.onScreen,
     this.viewportHeight,
     this.aboveFirstPost,
@@ -45,6 +47,20 @@ class FeedGlobeMode extends InheritedWidget {
   });
 
   final FeedGlobeStyle style;
+
+  /// The Home feed's list (not Trends' Maps tab's): over each globe, how
+  /// many countries, regions and locations its author has been to, the
+  /// locations no more under their name. Under it instead, as Instagram
+  /// puts it, the post's country and city while one post is in front
+  /// ([showPlace]); nothing in Trends' look (no one post, no one place).
+  final bool home;
+
+  /// The author's locations over their globe, with their countries and
+  /// regions, not under their name.
+  bool get locationsOnGlobe => home;
+
+  /// The post's country and city under its author's name.
+  bool get placeUnderName => home && showPlace;
 
   /// Whether the list is the one on screen (its tab shown, its feed picked):
   /// a grown card's video plays only then — it would play on, aloud, behind
@@ -86,6 +102,7 @@ class FeedGlobeMode extends InheritedWidget {
   @override
   bool updateShouldNotify(FeedGlobeMode oldWidget) =>
       style != oldWidget.style ||
+      home != oldWidget.home ||
       onScreen != oldWidget.onScreen ||
       viewportHeight != oldWidget.viewportHeight ||
       aboveFirstPost != oldWidget.aboveFirstPost;

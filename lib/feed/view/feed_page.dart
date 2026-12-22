@@ -531,6 +531,7 @@ class _FeedBodyState extends State<FeedBody> {
       builder: (context, style) => LayoutBuilder(
         builder: (context, constraints) => FeedGlobeMode(
           style: style.data ?? FeedGlobeStyle.card,
+          home: true,
           onScreen: widget.onScreen,
           // What the floating bar leaves of it: a post's arrows (the list's
           // only way on) must stay above the bar.

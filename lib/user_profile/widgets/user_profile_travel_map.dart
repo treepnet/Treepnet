@@ -343,11 +343,23 @@ class _UserProfileTravelMapState extends State<UserProfileTravelMap>
 /// "5 countries · 12 regions" over the globe: how much someone has travelled,
 /// which the map alone didn't say. The regions are those the globe colours;
 /// their countries are counted once each. Nothing until there is one. Over
-/// the profile's globe and the new feed's.
+/// the profile's globe and the new feed's (there, "· 28 locations" too).
 class TravelCountBadge extends StatelessWidget {
-  const TravelCountBadge({required this.visited, super.key});
+  const TravelCountBadge({
+    required this.visited,
+    this.locations,
+    this.maxWidth = double.infinity,
+    super.key,
+  });
 
   final Map<String, int> visited;
+
+  /// Their locations (every post put on a place), last; none while there
+  /// are none (or not yet known).
+  final int? locations;
+
+  /// At most this wide (what the globe leaves): a longer line ends in "…".
+  final double maxWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -356,6 +368,7 @@ class TravelCountBadge extends StatelessWidget {
     final l10n = context.l10n;
     return IgnorePointer(
       child: Container(
+        constraints: BoxConstraints(maxWidth: maxWidth),
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.md,
           vertical: AppSpacing.xs,
@@ -365,8 +378,14 @@ class TravelCountBadge extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
         ),
         child: Text(
-          '${l10n.countriesCountText(countries)} · '
-          '${l10n.regionsCountText(regions)}',
+          [
+            l10n.countriesCountText(countries),
+            l10n.regionsCountText(regions),
+            if (locations case final locations? when locations > 0)
+              l10n.locationsCountText(locations),
+          ].join(' · '),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: context.labelLarge?.copyWith(
             color: AppColors.white,
             fontWeight: AppFontWeight.semiBold,

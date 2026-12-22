@@ -1,26 +1,75 @@
+import 'dart:async';
+
 import 'package:app_ui/app_ui.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:posts_repository/posts_repository.dart';
 import 'package:shared/shared.dart';
 import 'package:treepnet/map/geo_regions.dart';
 
-/// Where the post was put, over its globe (the new feed: its bottom left
-/// corner): the globe's white pin and the place's country and city (the
-/// region), in the app's language — "Uzbekistan, Tashkent" — white,
-/// shadowed to read on land and sea. While the map data isn't in (or out
-/// at sea), the post's region as saved. Nothing when there is no place.
-class FeedPostPlace extends StatelessWidget {
-  const FeedPostPlace({required this.block, required this.map, super.key});
+/// Where the post was put, under its author's name on Home (as Instagram
+/// puts it; see FeedGlobeMode.placeUnderName): the place's country and
+/// city (the region), in the app's language — "Uzbekistan, Tashkent". Read
+/// from the post's pin on its author's travel map (the one their globe
+/// shows: kept, not fetched twice) and the map data; until both are in (or
+/// out at sea), the post's region as saved. Nothing when there is no place.
+class FeedPostPlace extends StatefulWidget {
+  const FeedPostPlace({required this.block, super.key});
 
   final PostBlock block;
 
-  /// The author's travel map, as the globe shows it (the post's pin is in
-  /// it).
-  final TravelMap? map;
+  @override
+  State<FeedPostPlace> createState() => _FeedPostPlaceState();
+}
+
+class _FeedPostPlaceState extends State<FeedPostPlace> {
+  /// The author's travel map (the post's pin is in it); none yet.
+  TravelMap? _map;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant FeedPostPlace oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.block.author.id != widget.block.author.id) {
+      _map = null;
+      _load();
+    }
+  }
+
+  void _load() {
+    unawaited(_loadMap());
+    final geo = GeoRegions.instance;
+    if (!geo.isLoaded) {
+      unawaited(
+        geo.load().then((_) {
+          if (mounted) setState(() {});
+        }, onError: (Object _) {}),
+      );
+    }
+  }
+
+  Future<void> _loadMap() async {
+    final author = widget.block.author.id;
+    TravelMap? map;
+    try {
+      map = await context.read<PostsRepository>().travelMapOf(userId: author);
+    } catch (_) {
+      // None: the region as saved.
+      return;
+    }
+    if (!mounted || widget.block.author.id != author) return;
+    setState(() => _map = map);
+  }
 
   String _line(BuildContext context) {
+    final block = widget.block;
     final lang = Localizations.localeOf(context).languageCode;
-    final pin = map?.pinOf(block.id);
+    final pin = _map?.pinOf(block.id);
     final geo = GeoRegions.instance;
     final region = pin != null && geo.isLoaded
         ? geo.regionAt(pin.lng, pin.lat)
@@ -40,30 +89,11 @@ class FeedPostPlace extends StatelessWidget {
   Widget build(BuildContext context) {
     final line = _line(context);
     if (line.isEmpty) return const SizedBox.shrink();
-    const shadow = [Shadow(color: Color(0x99000000), blurRadius: 4)];
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Icon(
-          Icons.location_on,
-          color: AppColors.white,
-          size: 20,
-          shadows: shadow,
-        ),
-        const Gap.h(AppSpacing.xs),
-        Expanded(
-          child: Text(
-            line,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: context.bodyLarge?.copyWith(
-              fontWeight: AppFontWeight.semiBold,
-              color: AppColors.white,
-              shadows: shadow,
-            ),
-          ),
-        ),
-      ],
+    return Text(
+      line,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: context.bodySmall,
     );
   }
 }

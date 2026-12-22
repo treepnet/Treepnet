@@ -1,13 +1,19 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:posts_repository/posts_repository.dart';
 import 'package:shared/shared.dart';
 import 'package:treepnet/feed/new_feed/feed_post_place.dart';
 import 'package:treepnet/l10n/l10n.dart';
 import 'package:treepnet/map/geo_regions.dart';
 
-/// The new feed: over the globe, in its bottom left corner, the globe's
-/// white pin and the post's country and city.
+class _MockPostsRepository extends Mock implements PostsRepository {}
+
+/// Home: under the author's name (as Instagram puts it), the post's country
+/// and city, read from its pin on the author's travel map.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -17,6 +23,15 @@ void main() {
   /// The author's map as the globe has it: the post's pin, in Tashkent
   /// unless [lat]/[lng] say otherwise.
   late TravelMap map;
+
+  late _MockPostsRepository posts;
+
+  setUp(() {
+    posts = _MockPostsRepository();
+    when(
+      () => posts.travelMapOf(userId: 'author'),
+    ).thenAnswer((_) async => map);
+  });
 
   PostLargeBlock post({String? location}) => PostLargeBlock(
     id: 'post-1',
@@ -52,8 +67,9 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         locale: Locale(lang),
-        home: Scaffold(
-          body: FeedPostPlace(block: block, map: map),
+        home: RepositoryProvider<PostsRepository>.value(
+          value: posts,
+          child: Scaffold(body: FeedPostPlace(block: block)),
         ),
       ),
     );
@@ -78,8 +94,8 @@ void main() {
         findsOneWidget,
       );
       expect(find.textContaining('Magic City'), findsNothing);
-      final pin = tester.widget<Icon>(find.byIcon(Icons.location_on));
-      expect(pin.color, Colors.white);
+      // Text alone, as Instagram's: no pin.
+      expect(find.byType(Icon), findsNothing);
     });
   }
 
@@ -106,6 +122,40 @@ void main() {
   testWidgets('no name at all: nothing', (tester) async {
     pinNamed(null, lat: 40, lng: -40);
     await pump(tester, post());
-    expect(find.byIcon(Icons.location_on), findsNothing);
+    expect(find.byType(Text), findsNothing);
+  });
+
+  testWidgets('the map not in yet: the region as saved, then the country and '
+      'city', (tester) async {
+    pinNamed(null);
+    final later = Completer<TravelMap?>();
+    when(
+      () => posts.travelMapOf(userId: 'author'),
+    ).thenAnswer((_) => later.future);
+    await pump(tester, post(location: 'Tashkent'));
+    expect(find.text('Tashkent'), findsOneWidget);
+    later.complete(map);
+    // In, then shown.
+    await tester.pump();
+    await tester.pump();
+    final city = tashkent();
+    expect(
+      find.text(
+        '${city.localizedCountryName('en')}, '
+        '${city.localizedDisplayName('en')}',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Tashkent'), findsNothing);
+  });
+
+  testWidgets('no map (failed): the region as saved', (tester) async {
+    pinNamed(null);
+    when(
+      () => posts.travelMapOf(userId: 'author'),
+    ).thenAnswer((_) async => throw Exception('offline'));
+    await pump(tester, post(location: 'Tashkent'));
+    await tester.pump();
+    expect(find.text('Tashkent'), findsOneWidget);
   });
 }

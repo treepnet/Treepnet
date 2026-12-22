@@ -12,7 +12,6 @@ import 'package:shared/shared.dart' hide NumDurationExtension;
 import 'package:treepnet/app/app.dart';
 import 'package:treepnet/app/features/app_features.dart';
 import 'package:treepnet/feed/new_feed/feed_globe_mode.dart';
-import 'package:treepnet/feed/new_feed/feed_post_place.dart';
 import 'package:treepnet/feed/new_feed/feed_post_steps.dart';
 import 'package:treepnet/feed/new_feed/pin_card_place.dart';
 import 'package:treepnet/feed/new_feed/post_pin_card.dart';
@@ -30,12 +29,12 @@ export 'package:treepnet/feed/new_feed/feed_globe_mode.dart';
 /// A post's author's travel globe, 4:5, in place of the post's photos (the
 /// new feed, Trends' Maps tab — see [FeedGlobeMode]): the whole globe as on
 /// their profile, turned to the post's place, with how far they have
-/// travelled in its top left corner.
+/// travelled in its top left corner (on Home, their locations too).
 ///
 /// - The new feed ([FeedGlobeStyle.card]): the post's small card (as the
 ///   profile grid's long-press one) stands over its pin, its buttons
-///   working, the globe turned to it; its country and city in the bottom
-///   left corner. The author's other posts stand round it as their small
+///   working, the globe turned to it (its country and city are under its
+///   author's name). The author's other posts stand round it as their small
 ///   photos on their pins, as on Trends.
 /// - Trends ([FeedGlobeStyle.photos]): every post of the author as its
 ///   small photo on its pin.
@@ -58,6 +57,7 @@ class FeedPostGlobe extends StatefulWidget {
     this.onCommentsTap,
     this.onSaveTap,
     this.wishlist,
+    this.authorPlaces = 0,
     super.key,
   });
 
@@ -74,6 +74,11 @@ class FeedPostGlobe extends StatefulWidget {
 
   /// This post's wishlist button (see [wishlistButtonOf]); none without.
   final WishlistButton? wishlist;
+
+  /// The author's locations (every post of theirs put on a place, as their
+  /// post's stats count them): over the globe on Home
+  /// ([FeedGlobeMode.locationsOnGlobe]), after their countries and regions.
+  final int authorPlaces;
 
   /// Share and comments, for the post grown: this one, or another of the
   /// author's.
@@ -679,7 +684,9 @@ class _FeedPostGlobeState extends State<FeedPostGlobe>
   Widget build(BuildContext context) {
     final mode = FeedGlobeMode.maybeOf(context);
     final photos = mode?.photosOnPins ?? false;
-    final showPlace = mode?.showPlace ?? true;
+    final locations = (mode?.locationsOnGlobe ?? false)
+        ? widget.authorPlaces
+        : null;
     final viewport = FeedGlobeMode.viewportHeightOf(context);
     if (viewport != null) _measureAboveSoon();
     return LayoutBuilder(
@@ -690,7 +697,7 @@ class _FeedPostGlobeState extends State<FeedPostGlobe>
           size: size,
           child: !_loaded
               ? const ColoredBox(color: FeedPostGlobe._ground)
-              : _globeIn(size, photos: photos, showPlace: showPlace),
+              : _globeIn(size, photos: photos, locations: locations),
         );
       },
     );
@@ -774,7 +781,7 @@ class _FeedPostGlobeState extends State<FeedPostGlobe>
     });
   }
 
-  Widget _globeIn(Size size, {required bool photos, required bool showPlace}) {
+  Widget _globeIn(Size size, {required bool photos, int? locations}) {
     final map = _map;
     final pin = _drawnPinNow();
     final place = photos
@@ -829,23 +836,6 @@ class _FeedPostGlobeState extends State<FeedPostGlobe>
             ),
           ),
         ),
-        // Its country and city, in the bottom left corner, level with the
-        // globe's back-to-the-post button (the lowest of its three) and
-        // clear of them. A label: touches go to the globe; the card can go
-        // over it.
-        if (showPlace)
-          Positioned(
-            left: FeedPostGlobe.buttonsInset,
-            right: FeedPostGlobe.buttonsInset * 2 + GlobeButtons.size,
-            bottom: FeedPostGlobe.buttonsInset,
-            height: GlobeButtons.size,
-            child: IgnorePointer(
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: FeedPostPlace(block: widget.block, map: map),
-              ),
-            ),
-          ),
         // The posts on their pins, wherever the globe takes them.
         Positioned.fill(
           child: AnimatedBuilder(
@@ -884,13 +874,17 @@ class _FeedPostGlobeState extends State<FeedPostGlobe>
             child: GlobeButtons(controller: _globe),
           ),
         ),
-        // How far they have travelled, as on their profile: over the card
-        // when the globe takes it under (it takes no touches, so the card
-        // under it still does).
+        // How far they have travelled, as on their profile (on Home, their
+        // locations too): over the card when the globe takes it under (it
+        // takes no touches, so the card under it still does).
         Positioned(
           top: AppSpacing.sm,
           left: AppSpacing.sm,
-          child: TravelCountBadge(visited: map?.regions ?? const {}),
+          child: TravelCountBadge(
+            visited: map?.regions ?? const {},
+            locations: locations,
+            maxWidth: size.width - 2 * AppSpacing.sm,
+          ),
         ),
       ],
     );

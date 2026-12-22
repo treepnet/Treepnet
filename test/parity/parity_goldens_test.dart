@@ -22,6 +22,7 @@ import 'package:treepnet/app/app.dart';
 import 'package:treepnet/feed/feed_mode.dart';
 import 'package:treepnet/feed/new_feed/feed_post_globe.dart';
 import 'package:treepnet/feed/new_feed/feed_post_line.dart';
+import 'package:treepnet/feed/new_feed/feed_post_place.dart';
 import 'package:treepnet/feed/new_feed/post_pin_card.dart';
 import 'package:treepnet/feed/post/post.dart' show PostView;
 import 'package:treepnet/feed/widgets/feed_top_bar.dart';
@@ -250,14 +251,17 @@ void main() {
       tester.widget<GlobeView>(find.byType(GlobeView)).controller!;
 
   group('the new feed — its card on the globe', () {
-    Widget globe(double width, {PostLargeBlock? block}) => SizedBox(
+    Widget globe(double width) => SizedBox(
       width: width,
       child: FeedGlobeMode(
+        home: true,
         child: FeedPostGlobe(
-          block: block ?? _post('post-1', caption: _short),
+          block: _post('post-1', caption: _short),
           isLiked: true,
           likesCount: 12,
           commentsCount: 3,
+          // Over the globe on Home, after the countries and regions.
+          authorPlaces: _map.postPoints.length,
         ),
       ),
     );
@@ -284,12 +288,6 @@ void main() {
       controllerOf(tester).moveTo(41.36, 99.23);
       await settle(tester);
       await golden(tester, 'card_turned_440');
-    });
-
-    testWidgets('no place name: no label in the corner', (tester) async {
-      await pump(tester, globe(440, block: _post('post-1', location: null)));
-      await settle(tester);
-      await golden(tester, 'card_no_place_440');
     });
   });
 
@@ -345,10 +343,26 @@ void main() {
       for (final dark in [true, false]) {
         testWidgets('the new feed: $name description '
             '(${dark ? 'dark' : 'light'})', (tester) async {
+          // The author's locations, over their globe on Home (no more under
+          // their name: the post's place is).
+          when(() => posts.statsOf(postId: any(named: 'postId'))).thenAnswer(
+            (_) => Stream.value(
+              PostStats(
+                likes: 0,
+                comments: 0,
+                isLiked: false,
+                isBookmarked: false,
+                isAuthorFollowed: true,
+                authorTier: 0,
+                authorPlaces: _map.postPoints.length,
+              ),
+            ),
+          );
           await pump(
             tester,
             list(width: 440, [
               FeedGlobeMode(
+                home: true,
                 child: PostView(
                   block: _post('post-1', caption: caption),
                   postIndex: index,
@@ -394,7 +408,7 @@ void main() {
           ValueListenableBuilder(
             valueListenable: style,
             builder: (context, style, post) =>
-                FeedGlobeMode(style: style, child: post!),
+                FeedGlobeMode(style: style, home: true, child: post!),
             child: PostView(
               block: _post('post-1', caption: _long),
               postIndex: 1,
@@ -408,19 +422,24 @@ void main() {
       Finder card({required bool photoOnly}) => find.byWidgetPredicate(
         (w) => w is PostPinCard && w.photoOnly == photoOnly,
       );
+      // Its place under its author's name while it is in front (its card),
+      // none while no one post is (Trends' look).
       expect(line().style, FeedGlobeStyle.card);
       expect(card(photoOnly: false), findsOneWidget);
+      expect(find.byType(FeedPostPlace), findsOneWidget);
 
       style.value = FeedGlobeStyle.photos;
       await settle(tester);
       expect(line().style, FeedGlobeStyle.photos);
       expect(card(photoOnly: false), findsNothing);
       expect(card(photoOnly: true), findsOneWidget);
+      expect(find.byType(FeedPostPlace), findsNothing);
 
       style.value = FeedGlobeStyle.card;
       await settle(tester);
       expect(line().style, FeedGlobeStyle.card);
       expect(card(photoOnly: false), findsOneWidget);
+      expect(find.byType(FeedPostPlace), findsOneWidget);
     });
 
     for (final dark in [true, false]) {

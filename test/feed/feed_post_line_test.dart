@@ -80,7 +80,11 @@ void main() {
     location: 'Samarkand',
   );
 
-  Future<void> pump(WidgetTester tester, {PostLargeBlock? block}) async {
+  Future<void> pump(
+    WidgetTester tester, {
+    PostLargeBlock? block,
+    bool home = false,
+  }) async {
     await tester.pumpWidget(
       BlocProvider<AppBloc>.value(
         value: app,
@@ -95,8 +99,9 @@ void main() {
             supportedLocales: AppLocalizations.supportedLocales,
             locale: const Locale('en'),
             home: Scaffold(
-              // The new feed: FeedGlobeMode's defaults.
+              // The new feed: FeedGlobeMode's defaults ([home]: as on Home).
               body: FeedGlobeMode(
+                home: home,
                 child: CustomScrollView(
                   slivers: [
                     SliverToBoxAdapter(
@@ -193,18 +198,98 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
-  testWidgets('its country and city on the globe, not under it', (
-    tester,
-  ) async {
-    await pump(tester);
-    expect(find.byType(FeedPostPlace), findsOneWidget);
+  /// The post's stats: its author has put [places] posts on a place.
+  void authorPlaces(int places) =>
+      when(() => posts.statsOf(postId: any(named: 'postId'))).thenAnswer(
+        (_) => Stream.value(
+          PostStats(
+            likes: 0,
+            comments: 0,
+            isLiked: false,
+            isBookmarked: false,
+            isAuthorFollowed: true,
+            authorTier: 0,
+            authorPlaces: places,
+          ),
+        ),
+      );
+
+  testWidgets("Home: its place under its author's name (as Instagram puts "
+      'it), their locations over the globe, not there', (tester) async {
+    authorPlaces(7);
+    await pump(tester, home: true);
+    await tester.pump();
+    final place = find.byType(FeedPostPlace);
+    expect(place, findsOneWidget);
+    // Not on the globe: under the name.
     expect(
-      find.descendant(
-        of: find.byType(FeedPostGlobe),
-        matching: find.byType(FeedPostPlace),
-      ),
-      findsOneWidget,
+      find.descendant(of: find.byType(FeedPostGlobe), matching: place),
+      findsNothing,
     );
+    final name = tester.getRect(find.text('author'));
+    final line = tester.getRect(find.text('Samarkand'));
+    expect(line.left, closeTo(name.left, 0.5));
+    expect(line.top, greaterThanOrEqualTo(name.bottom - 0.5));
+    expect(find.text('7 locations'), findsNothing);
+    expect(
+      tester.widget<FeedPostGlobe>(find.byType(FeedPostGlobe)).authorPlaces,
+      7,
+    );
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets("Home in Trends' look (no one followed): nothing under the "
+      'name — no one post in front, no one place', (tester) async {
+    authorPlaces(7);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(
+      BlocProvider<AppBloc>.value(
+        value: app,
+        child: MultiRepositoryProvider(
+          providers: [
+            RepositoryProvider<PostsRepository>.value(value: posts),
+            RepositoryProvider<UserRepository>.value(value: users),
+            RepositoryProvider<StoriesRepository>.value(value: stories),
+          ],
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: const Locale('en'),
+            home: Scaffold(
+              body: FeedGlobeMode(
+                style: FeedGlobeStyle.photos,
+                home: true,
+                child: CustomScrollView(
+                  slivers: [
+                    SliverToBoxAdapter(
+                      child: SizedBox(
+                        width: 300,
+                        child: PostView(block: post, postIndex: 1),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(find.byType(FeedPostPlace), findsNothing);
+    expect(find.text('Samarkand'), findsNothing);
+    expect(find.text('7 locations'), findsNothing);
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets("elsewhere (Trends' Maps): their locations under their name, "
+      'as ever; no place there', (tester) async {
+    authorPlaces(7);
+    await pump(tester);
+    await tester.pump();
+    expect(find.text('7 locations'), findsOneWidget);
+    expect(find.byType(FeedPostPlace), findsNothing);
     await tester.pump(const Duration(seconds: 1));
   });
 }
