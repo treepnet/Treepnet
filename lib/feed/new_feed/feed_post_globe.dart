@@ -32,7 +32,9 @@ export 'package:treepnet/feed/new_feed/feed_globe_mode.dart';
 ///
 /// - The new feed ([FeedGlobeStyle.card]): the post's small card (as the
 ///   profile grid's long-press one) stands over its pin, its buttons
-///   working; its country and city in the bottom left corner.
+///   working, the globe turned to it; its country and city in the bottom
+///   left corner. The author's other posts stand round it as their small
+///   photos on their pins, as on Trends.
 /// - Trends ([FeedGlobeStyle.photos]): every post of the author as its
 ///   small photo on its pin.
 ///
@@ -143,6 +145,10 @@ class _FeedPostGlobeState extends State<FeedPostGlobe>
   /// The card, to tell a tap on it from one elsewhere.
   final _cardKey = GlobalKey();
 
+  /// Another post's card grown ([_OtherCard]): a key of its own, as the new
+  /// feed's card stays on its pin meanwhile, with [_cardKey].
+  final _otherCardKey = GlobalKey();
+
   /// 0 small, over the pin; 1 grown.
   late final AnimationController _grow;
   late final Animation<double> _growCurve;
@@ -162,7 +168,7 @@ class _FeedPostGlobeState extends State<FeedPostGlobe>
   /// Another of the author's posts grown from its photo on its pin.
   _OtherPost? _other;
 
-  /// Trends' small photos as last drawn (in the globe's box, the topmost
+  /// The small photos as last drawn (in the globe's box, the topmost
   /// last): a tap on one grows it. They take no touches themselves, so a
   /// drag over one turns the globe; a [Listener] over them tells the taps.
   List<(String, Rect)> _photoHits = const [];
@@ -188,8 +194,6 @@ class _FeedPostGlobeState extends State<FeedPostGlobe>
   Offset? _downAt;
   int? _downPointer;
   bool _downOnCard = false;
-
-  bool get _photos => FeedGlobeMode.maybeOf(context)?.photosOnPins ?? false;
 
   bool get _isOnScreen => _onScreen?.value ?? true;
 
@@ -365,8 +369,10 @@ class _FeedPostGlobeState extends State<FeedPostGlobe>
     _camera = null;
     _drawnPin = null;
     final spots = <String>{};
+    // The author's other posts with a photo: on both globes (the new feed's
+    // round this post's card, Trends' round its photo).
     _others = [
-      if (_photos && map != null)
+      if (map != null)
         for (final pin in map.pins)
           if (pin.postId case final id?
               when id != widget.block.id && pin.thumb != null)
@@ -414,7 +420,7 @@ class _FeedPostGlobeState extends State<FeedPostGlobe>
   /// photo (it grows), or any while one is grown (it shrinks).
   bool _claimTap(Offset at) => _big || _photoAt(at) != null;
 
-  // --- taps on Trends' photos -----------------------------------------------
+  // --- taps on the small photos --------------------------------------------
 
   /// The topmost photo at [at] (in the globe's box), by its post's id.
   String? _photoAt(Offset at) {
@@ -473,7 +479,8 @@ class _FeedPostGlobeState extends State<FeedPostGlobe>
   /// Whether [onScreen] is on the card shown big (grown, growing or
   /// shrinking).
   bool _isOnCard(Offset onScreen) {
-    final box = _cardKey.currentContext?.findRenderObject() as RenderBox?;
+    final key = _other != null ? _otherCardKey : _cardKey;
+    final box = key.currentContext?.findRenderObject() as RenderBox?;
     if (box == null || !box.hasSize || !box.attached) return false;
     return (box.localToGlobal(Offset.zero) & box.size).contains(onScreen);
   }
@@ -652,7 +659,9 @@ class _FeedPostGlobeState extends State<FeedPostGlobe>
   }
 
   void _onLikeTap() {
-    if (_big && !widget.isLiked) _popHeart();
+    // The heart is the grown card's: not when the like was on this post's
+    // card on its pin, another post grown (the new feed).
+    if (_big && _shownId == widget.block.id && !widget.isLiked) _popHeart();
     widget.onLikeTap?.call();
   }
 
@@ -835,9 +844,9 @@ class _FeedPostGlobeState extends State<FeedPostGlobe>
                 _onPins(box: size, place: place, grown: grown, photos: photos),
           ),
         ),
-        // Taps on Trends' small photos (see [_photoHits]): heard, not taken,
-        // so the globe still turns under a drag.
-        if (photos)
+        // Taps on the small photos (see [_photoHits]): heard, not taken, so
+        // the globe still turns under a drag.
+        if (photos || _others.isNotEmpty)
           Positioned.fill(
             child: Listener(
               behavior: HitTestBehavior.translucent,
@@ -890,6 +899,9 @@ class _FeedPostGlobeState extends State<FeedPostGlobe>
   }) {
     final t = _growCurve.value;
     final size = place.card.size;
+    // The other posts' photos: small squares on either globe (the new
+    // feed's own card is bigger).
+    final photoSize = Size.square(PinCardPlace.photoSide(box));
     final laidOut = _globe.isLaidOut;
     final drawn = laidOut ? _globe.pinsAt(_followed) : const <String, Offset>{};
     final spot = _spotKey;
@@ -914,14 +926,22 @@ class _FeedPostGlobeState extends State<FeedPostGlobe>
     final otherSmall = switch (shownOther == null
         ? null
         : drawn[shownOther.key]) {
-      final where? => PinCardPlace.over(where, size).card,
+      final where? => PinCardPlace.over(where, photoSize).card,
       null => null,
     };
 
-    // The others (Trends only), the newest first; one where another already
-    // is goes, and one off the box (it would take an on-screen one's place
-    // among the few shown).
+    // The others, the newest first; one where another already is goes (this
+    // post's photo or card first), and one off the box (it would take an
+    // on-screen one's place among the few shown).
     final taken = <Rect>[?small];
+    // The new feed's post stays in sight: no photo over its arrow or its
+    // pin.
+    final clear = <Rect>[
+      if (!photos) ...[
+        ?arrow,
+        if (at != null) Rect.fromCircle(center: at, radius: _pinClear),
+      ],
+    ];
     final others = <(TravelPin, Rect)>[];
     final onBox = Offset.zero & box;
     for (final other in _others) {
@@ -930,22 +950,21 @@ class _FeedPostGlobeState extends State<FeedPostGlobe>
       if (other.pin.postId == _shownId) continue;
       final where = drawn[other.key];
       if (where == null) continue;
-      final rect = PinCardPlace.over(where, size).card;
+      final rect = PinCardPlace.over(where, photoSize).card;
       if (!rect.overlaps(onBox)) continue;
+      if (clear.any(rect.overlaps)) continue;
       if (taken.any((placed) => _covers(placed, rect))) continue;
       taken.add(rect);
       others.add((other.pin, rect));
     }
 
     final thisShown = _shownId == widget.block.id;
-    // Trends' photos take no touches (a drag over one turns the globe; the
+    // The photos take no touches (a drag over one turns the globe; the
     // listener over them tells their taps); the new feed's card takes its
-    // own (its buttons, its photo).
+    // own (its buttons, its photo), and is drawn over them.
     _photoHits = [
-      if (photos) ...[
-        for (final (pin, rect) in others) (pin.postId!, rect),
-        if (!thisShown && small != null) (widget.block.id, small),
-      ],
+      for (final (pin, rect) in others) (pin.postId!, rect),
+      if (photos && !thisShown && small != null) (widget.block.id, small),
     ];
     // A video plays once grown, as on the long-press card; it waits while
     // the list is off screen.
@@ -980,14 +999,17 @@ class _FeedPostGlobeState extends State<FeedPostGlobe>
             rect: rect,
             child: OtherPinPhoto(url: pin.thumb!),
           ),
-        // The new feed's card hangs from its arrow, gone as it grows.
-        if (arrow != null && t < 1 && (thisShown || !_big))
+        // The new feed's card hangs from its arrow, gone as it grows (and
+        // kept while another post grows: the card stays on its pin).
+        if (arrow != null && (!thisShown || t < 1))
           Positioned.fromRect(
             rect: arrow,
-            child: Opacity(
-              opacity: 1 - t.clamp(0.0, 1.0),
-              child: const PinArrow(),
-            ),
+            child: thisShown
+                ? Opacity(
+                    opacity: 1 - t.clamp(0.0, 1.0),
+                    child: const PinArrow(),
+                  )
+                : const PinArrow(),
           ),
         // This post on its pin, unless it is the one grown. On Trends a
         // picture, as the others (its taps are told by the listener over
@@ -1013,7 +1035,7 @@ class _FeedPostGlobeState extends State<FeedPostGlobe>
             to: grown,
             t: t,
             child: _OtherCard(
-              key: _cardKey,
+              key: _otherCardKey,
               other: shownOther,
               grown: t,
               big: _big,
@@ -1051,6 +1073,9 @@ class _FeedPostGlobeState extends State<FeedPostGlobe>
   /// At most this many other photos at once (a city zoomed into can have
   /// dozens of posts).
   static const _maxOthers = 40;
+
+  /// How far round the new feed's pin no other photo stands.
+  static const double _pinClear = 10;
 
   /// The grown card's margin to the globe's edges.
   static const double _grownMargin = AppSpacing.md;

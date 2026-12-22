@@ -4,9 +4,10 @@ import 'package:flutter/widgets.dart';
 /// How a list's posts show their author's travel globe in place of their
 /// photos ([FeedGlobeMode]).
 enum FeedGlobeStyle {
-  /// The new feed: the post alone on the globe, as its small card (photo,
-  /// buttons, an arrow down to its pin); its country and city in the
-  /// globe's corner; its description beside the arrows under the globe.
+  /// The new feed: the post on the globe as its small card (photo,
+  /// buttons, an arrow down to its pin), the author's other posts round it
+  /// as their small photos; its country and city in the globe's corner; its
+  /// description beside the arrows under the globe.
   card,
 
   /// Trends' Maps tab: every post of the author as its small photo on its
@@ -14,7 +15,8 @@ enum FeedGlobeStyle {
   /// the globe.
   photos;
 
-  /// Every post of the author on its pin, as its small photo.
+  /// The post itself on its pin as its small photo, as the author's other
+  /// posts are (the new feed: as its card).
   bool get photosOnPins => this == photos;
 
   /// The post's country and city on its globe, in the bottom left corner.

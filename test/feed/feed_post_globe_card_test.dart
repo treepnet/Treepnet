@@ -13,10 +13,12 @@ import 'package:shared/shared.dart';
 import 'package:treepnet/app/app.dart';
 import 'package:treepnet/feed/new_feed/feed_post_globe.dart';
 import 'package:treepnet/feed/new_feed/feed_post_place.dart';
+import 'package:treepnet/feed/new_feed/post_pin_card.dart';
 import 'package:treepnet/l10n/l10n.dart';
 import 'package:treepnet/map/geo_regions.dart';
 import 'package:treepnet/map/globe_view.dart';
 import 'package:treepnet/user_profile/widgets/user_profile_travel_map.dart';
+import 'package:user_repository/user_repository.dart';
 
 import 'helpers/globe_harness.dart';
 
@@ -296,6 +298,132 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     });
   }
+
+  testWidgets("the author's other posts round the card, as their photos", (
+    tester,
+  ) async {
+    when(() => posts.travelMapOf(userId: 'author')).thenAnswer(
+      (_) async => const TravelMap(
+        regions: {},
+        pins: [
+          (postId: 'post-1', lat: 41.36, lng: 69.23, name: null, thumb: null),
+          // Istanbul and Mumbai: far enough to show on the whole globe.
+          (
+            postId: 'post-2',
+            lat: 41.01,
+            lng: 28.97,
+            name: null,
+            thumb: 'https://p/2.jpg',
+          ),
+          (
+            postId: 'post-3',
+            lat: 19.07,
+            lng: 72.88,
+            name: null,
+            thumb: 'https://p/3.jpg',
+          ),
+          // Samarkand: next to Tashkent, under the card.
+          (
+            postId: 'post-7',
+            lat: 39.65,
+            lng: 66.96,
+            name: null,
+            thumb: 'https://p/7.jpg',
+          ),
+        ],
+      ),
+    );
+    when(() => posts.getPostBy(id: 'post-2')).thenAnswer(
+      (_) async => Post(
+        id: 'post-2',
+        createdAt: DateTime(2026),
+        author: const User(id: 'author', username: 'author'),
+        caption: 'Istanbul',
+        media: const [
+          ImageMedia(
+            id: 'm2',
+            url: 'https://p/2-full.jpg',
+            thumbUrl: 'https://p/2.jpg',
+          ),
+        ],
+      ),
+    );
+    when(
+      () => posts.like(
+        id: any(named: 'id'),
+        liked: any(named: 'liked'),
+      ),
+    ).thenAnswer((_) async {});
+    await pump(
+      tester,
+      Align(
+        alignment: Alignment.topLeft,
+        child: SizedBox(width: 440, child: FeedPostGlobe(block: _post)),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    final others = find.byWidgetPredicate((w) => w is OtherPinPhoto);
+    Finder otherOf(int i) => find.ancestor(
+      of: find.byWidgetPredicate(
+        (w) => w is BlurHashImageThumbnail && w.url == 'https://p/$i.jpg',
+      ),
+      matching: others,
+    );
+    // The post's own card, on its arrow, as ever.
+    final card = tester.getRect(find.byType(PostPinCard));
+    expect(card.width, greaterThan(140));
+    expect(_arrow, findsOneWidget);
+    // Istanbul's photo stands on its pin, a small square.
+    expect(otherOf(2), findsOneWidget);
+    final istanbul = tester.getRect(otherOf(2));
+    expect(istanbul.width, istanbul.height);
+    expect(istanbul.width, lessThan(card.width * 0.6));
+    // Samarkand's would sit under the card: none.
+    expect(otherOf(7), findsNothing);
+    // None over the post's pin or its arrow.
+    final controller = tester
+        .widget<GlobeView>(find.byType(GlobeView))
+        .controller!;
+    final box = tester.getRect(find.byType(FeedPostGlobe));
+    final pin = box.topLeft + controller.pinAt((lat: 41.36, lng: 69.23))!;
+    final arrow = tester.getRect(_arrow);
+    for (final photo in tester.widgetList(others)) {
+      final rect = tester.getRect(find.byWidget(photo));
+      expect(rect.contains(pin), isFalse);
+      expect(rect.overlaps(arrow), isFalse);
+    }
+
+    // A tap on Istanbul grows it, with its own buttons; the post's card
+    // stays on its pin, with its arrow.
+    await tester.tapAt(istanbul.center);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    final grown = tester.getRect(
+      find.byWidgetPredicate(
+        (w) => w is BlurHashImageThumbnail && w.id == 'post-2',
+      ),
+    );
+    expect(grown.width, closeTo(440 - 24, 0.5));
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is BlurHashImageThumbnail && w.url == 'https://p/2-full.jpg',
+      ),
+      findsOneWidget,
+    );
+    expect(find.byType(PostPinCard), findsNWidgets(2));
+    expect(_arrow, findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('pinCardLike')).last);
+    await tester.pump();
+    verify(() => posts.like(id: 'post-2')).called(1);
+    // A tap on it again is its own: it shrinks back onto its pin.
+    await tester.tapAt(grown.center);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(PostPinCard), findsOneWidget);
+    expect(otherOf(2), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+  });
 
   testWidgets('like and comment counts on the card', (tester) async {
     await pump(
