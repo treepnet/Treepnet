@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:messenger_chat/messenger_chat.dart';
 import 'package:socket_io_client/socket_io_client.dart' as io;
 import 'package:treepnet/chat/chat_failures.dart';
@@ -80,6 +81,10 @@ class DmApi {
     );
 
   io.Socket? _socket;
+
+  /// The socket [connect] made, for a test.
+  @visibleForTesting
+  io.Socket? get socketForTest => _socket;
   final _events = StreamController<DmEvent>.broadcast();
   Completer<void>? _connecting;
 
@@ -190,6 +195,13 @@ class DmApi {
       baseUrl,
       io.OptionBuilder()
           .setTransports(['websocket'])
+          // A connection of its own. socket_io_client keeps one per server
+          // for the whole app run and hands every later io() the first
+          // socket, with its auth callback and headers: after signing out
+          // and into another account the chat kept asking for the first
+          // account's token, got none, and was refused until the app was
+          // killed. (disableMultiplex doesn't do this in the Dart port.)
+          .enableForceNew()
           .setExtraHeaders(_headers)
           // Called on every (re)connect, so a reconnect an hour later carries a
           // fresh token rather than the expired one from the first connect.
@@ -441,10 +453,8 @@ class DmApi {
 
   Future<void> dispose() async {
     _authRetryTimer?.cancel();
-    _socket
-      ?..clearListeners()
-      ..disconnect()
-      ..close();
+    // Disconnects, closes its connection and drops every listener.
+    _socket?.dispose();
     _socket = null;
     _connecting = null;
     await _events.close();
