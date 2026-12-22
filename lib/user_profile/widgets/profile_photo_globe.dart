@@ -5,6 +5,7 @@ import 'package:app_ui/app_ui.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:posts_repository/posts_repository.dart';
 import 'package:shared/shared.dart' hide NumDurationExtension;
 import 'package:treepnet/app/app.dart';
@@ -39,6 +40,9 @@ class ProfilePhotoGlobe extends StatefulWidget {
     required this.pins,
     required this.padding,
     required this.onTargetTap,
+    this.wishes = const [],
+    this.wishPoints = const [],
+    this.wishRegions = const {},
     this.viewerId,
     this.grownTop = 0,
     super.key,
@@ -67,6 +71,16 @@ class ProfilePhotoGlobe extends StatefulWidget {
   /// A tap on a pin, while no post is grown.
   final ValueSetter<TravelMapTarget> onTargetTap;
 
+  /// The posts on the person's wishlist, newest first: a tap on one's pin
+  /// opens the newest at that spot.
+  final List<TravelPin> wishes;
+
+  /// Their places (see [GlobeView.wishPoints]).
+  final List<({double lat, double lng, String? name})> wishPoints;
+
+  /// How many are in each region (see [GlobeView.wishRegions]).
+  final Map<String, int> wishRegions;
+
   /// The signed-in account (see [GlobeView.viewerId]).
   final String? viewerId;
 
@@ -92,6 +106,13 @@ class _ProfilePhotoGlobeState extends State<ProfilePhotoGlobe>
 
   /// The pins the photos follow, asked of the globe on each of its frames.
   Set<String> _followed = const {};
+
+  /// The wishlist's spots with a picture, the newest spot first: each its
+  /// posts there, the newest with a picture first (its photo is the spot's).
+  List<_WishSpot> _wishPhotos = const [];
+
+  /// The wishlist pins their photos follow (see [_followed]).
+  Set<String> _wishFollowed = const {};
 
   /// The small photos as last drawn (in the globe's box, the topmost last):
   /// a tap on one grows it. They take no touches themselves, so a drag over
@@ -163,6 +184,7 @@ class _ProfilePhotoGlobeState extends State<ProfilePhotoGlobe>
   void initState() {
     super.initState();
     _takePins();
+    _takeWishes();
     _grow = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 320),
@@ -195,6 +217,7 @@ class _ProfilePhotoGlobeState extends State<ProfilePhotoGlobe>
       final shown = _shown;
       if (_big &&
           shown != null &&
+          !shown.wish &&
           !widget.pins.any(
             (pin) =>
                 pin.postId == shown.pin.postId &&
@@ -202,6 +225,19 @@ class _ProfilePhotoGlobeState extends State<ProfilePhotoGlobe>
                 GlobeController.pinKeyOf((lat: pin.lat, lng: pin.lng)) ==
                     shown.key,
           )) {
+        _big = false;
+        _listenWhileBig(false);
+        unawaited(_grow.reverse());
+      }
+    }
+    if (!identical(oldWidget.wishes, widget.wishes)) {
+      _takeWishes();
+      // The wishlist spot grown is gone (its posts taken off): it goes back.
+      final shown = _shown;
+      if (_big &&
+          shown != null &&
+          shown.wish &&
+          !_wishPhotos.any((spot) => spot.key == shown.key)) {
         _big = false;
         _listenWhileBig(false);
         unawaited(_grow.reverse());
@@ -234,10 +270,39 @@ class _ProfilePhotoGlobeState extends State<ProfilePhotoGlobe>
               case final key when spots.add(key))
             (pin: pin, key: key),
     ];
-    _followed = {for (final photo in _photos) photo.key, ?_shown?.key};
+    _followed = {
+      for (final photo in _photos) photo.key,
+      if (_shown case final shown? when !shown.wish) shown.key,
+    };
     // None to tap (no layer to draw them, and work their places out, any
     // more).
-    if (_photos.isEmpty) _photoHits = const [];
+    if (_photos.isEmpty && _wishPhotos.isEmpty) _photoHits = const [];
+  }
+
+  /// Takes the wishlist in: one photo per spot (only the posts on its very
+  /// spot are on its card), the newest there with a picture.
+  void _takeWishes() {
+    final spots = <String, List<TravelPin>>{};
+    for (final wish in widget.wishes) {
+      if (wish.postId == null) continue;
+      spots
+          .putIfAbsent(
+            GlobeController.pinKeyOf((lat: wish.lat, lng: wish.lng)),
+            () => [],
+          )
+          .add(wish);
+    }
+    _wishPhotos = [
+      for (final MapEntry(:key, value: posts) in spots.entries)
+        if (posts.indexWhere((post) => post.thumb != null) case final i
+            when i >= 0)
+          (key: key, posts: [posts[i], ...posts.take(i), ...posts.skip(i + 1)]),
+    ];
+    _wishFollowed = {
+      for (final spot in _wishPhotos) spot.key,
+      if (_shown case final shown? when shown.wish) shown.key,
+    };
+    if (_photos.isEmpty && _wishPhotos.isEmpty) _photoHits = const [];
   }
 
   /// A tap on a pin (or, merged, on its region's): the posts there — not
@@ -245,6 +310,21 @@ class _ProfilePhotoGlobeState extends State<ProfilePhotoGlobe>
   void _onTargetTap(TravelMapTarget target) {
     if (_big) return;
     widget.onTargetTap(target);
+  }
+
+  /// A wishlist pin: the newest post on the wishlist at its spot opens.
+  void _onWishTap(({double lat, double lng, String? name}) point) {
+    if (_big) return;
+    for (final wish in widget.wishes) {
+      final id = wish.postId;
+      if (id == null || wish.lat != point.lat || wish.lng != point.lng) {
+        continue;
+      }
+      unawaited(
+        context.pushNamed(AppRoutes.post.name, pathParameters: {'id': id}),
+      );
+      return;
+    }
   }
 
   /// A tap the globe heard that was the photos' or the card's: one on a
@@ -296,10 +376,16 @@ class _ProfilePhotoGlobeState extends State<ProfilePhotoGlobe>
     if (down == null || _big || _tapDownOnCard) return;
     final id = _photoAt(down);
     if (id == null) return;
+    for (final spot in _wishPhotos) {
+      if (_wishPhotoId(spot) == id) return _openWish(spot);
+    }
     for (final photo in _photos) {
       if (photo.pin.postId == id) return _open(photo);
     }
   }
+
+  /// A wishlist spot's photo's id among [_photoHits] (never a post's).
+  static String _wishPhotoId(_WishSpot spot) => 'wish:${spot.key}';
 
   void _onPhotosCancel(PointerCancelEvent event) {
     _fingers.remove(event.pointer);
@@ -348,55 +434,103 @@ class _ProfilePhotoGlobeState extends State<ProfilePhotoGlobe>
   /// has, the post itself (its full photo, its counts, its like and save) as
   /// it comes in.
   void _open(({TravelPin pin, String key}) photo) {
-    final pin = photo.pin;
-    final id = pin.postId;
-    if (_big || id == null) return;
-    final bloc =
-        PostBloc(
-          postId: id,
-          postsRepository: context.read<PostsRepository>(),
-          userRepository: context.read<UserRepository>(),
-        )..add(
-          PostStatsSubscriptionRequested(
-            ownerId: widget.userId,
-            currentUserId: context.read<AppBloc>().state.user.id,
-          ),
-        );
+    if (_big || photo.pin.postId == null) return;
     final shown = _ShownPost(
-      pin: pin,
       key: photo.key,
+      items: [_itemOf(photo.pin, ownerId: widget.userId)],
+    );
+    _expand(shown);
+    _load(shown);
+  }
+
+  /// Grows a wishlist spot's posts from its photo: the one on the pin first,
+  /// the others a swipe away. Anyone's: whose each is, and so its counts,
+  /// once it is in.
+  void _openWish(_WishSpot spot) {
+    if (_big) return;
+    final shown = _ShownPost(
+      key: spot.key,
+      wish: true,
+      items: [for (final pin in spot.posts) _itemOf(pin)],
+    );
+    _expand(shown);
+    _load(shown);
+  }
+
+  /// A post to grow, from its pin: only its id and photo show until it is
+  /// in. Its counts are asked for at once when whose it is is known
+  /// ([ownerId]), else once it is in.
+  _ShownItem _itemOf(TravelPin pin, {String? ownerId}) {
+    final id = pin.postId!;
+    final bloc = PostBloc(
+      postId: id,
+      postsRepository: context.read<PostsRepository>(),
+      userRepository: context.read<UserRepository>(),
+    );
+    if (ownerId != null) _countsOf(bloc, ownerId);
+    return _ShownItem(
+      pin: pin,
       bloc: bloc,
-      // Only its id and photo show until the post is in.
+      counted: ownerId != null,
       block: PostLargeBlock(
         id: id,
-        author: PostAuthor(id: widget.userId, avatarUrl: '', username: ''),
+        author: PostAuthor(id: ownerId ?? '', avatarUrl: '', username: ''),
         createdAt: DateTime.fromMillisecondsSinceEpoch(0),
         media: [ImageMedia(id: id, url: pin.thumb ?? '', thumbUrl: pin.thumb)],
         caption: '',
       ),
     );
-    _expand(shown);
-    unawaited(
-      context.read<PostsRepository>().getPostBy(id: id).then((post) {
-        if (!mounted || !identical(_shown, shown) || post == null) return;
-        setState(() {
-          shown
-            ..block = post.toPostLargeBlock
-            ..loaded = true;
-        });
-      }, onError: (Object _) {}),
-    );
+  }
+
+  void _countsOf(PostBloc bloc, String ownerId) => bloc.add(
+    PostStatsSubscriptionRequested(
+      ownerId: ownerId,
+      currentUserId: context.read<AppBloc>().state.user.id,
+    ),
+  );
+
+  /// Asks for [shown]'s posts, each taking its place as it comes in.
+  void _load(_ShownPost shown) {
+    final posts = context.read<PostsRepository>();
+    for (final item in shown.items) {
+      unawaited(
+        posts.getPostBy(id: item.pin.postId!).then((post) {
+          if (!mounted || !identical(_shown, shown) || post == null) return;
+          setState(() {
+            item
+              ..block = post.toPostLargeBlock
+              ..loaded = true;
+            if (!item.counted) {
+              item.counted = true;
+              _countsOf(item.bloc, post.author.id);
+            }
+            shown.version++;
+          });
+        }, onError: (Object _) {}),
+      );
+    }
   }
 
   void _closeShown() {
-    unawaited(_shown?.bloc.close());
+    for (final item in _shown?.items ?? const <_ShownItem>[]) {
+      unawaited(item.bloc.close());
+    }
     _shown = null;
     _cardDrawn = null;
   }
 
   void _shrink() {
     if (!_big) return;
-    setState(() => _big = false);
+    setState(() {
+      _big = false;
+      // Back onto its pin as the one on it.
+      final shown = _shown;
+      if (shown != null && shown.index != 0) {
+        shown
+          ..index = 0
+          ..version += 1;
+      }
+    });
     _listenWhileBig(false);
     unawaited(_grow.reverse());
   }
@@ -471,6 +605,17 @@ class _ProfilePhotoGlobeState extends State<ProfilePhotoGlobe>
     _shrink();
   }
 
+  void _openAuthor(PostBlock block) {
+    final id = block.author.id;
+    if (id.isEmpty) return;
+    unawaited(
+      context.pushNamed(
+        AppRoutes.userProfile.name,
+        pathParameters: {'user_id': id},
+      ),
+    );
+  }
+
   void _openShare(PostBlock block) => unawaited(
     context.showScrollableModal(
       pageBuilder: (scrollController, draggableScrollController) => SharePost(
@@ -507,6 +652,9 @@ class _ProfilePhotoGlobeState extends State<ProfilePhotoGlobe>
       controller: widget.controller,
       visitedCounts: widget.visitedCounts,
       points: widget.points,
+      wishPoints: widget.wishPoints,
+      wishRegions: widget.wishRegions,
+      onWishTap: _onWishTap,
       viewerId: widget.viewerId,
       faceTravels: true,
       padding: widget.padding,
@@ -525,7 +673,7 @@ class _ProfilePhotoGlobeState extends State<ProfilePhotoGlobe>
         // in the layout, right after the globe's own: on the pins in the
         // same frame as the header resizes the globe. None: nothing follows
         // the globe's frames.
-        if (_photos.isNotEmpty || _shown != null)
+        if (_photos.isNotEmpty || _wishPhotos.isNotEmpty || _shown != null)
           Positioned.fill(
             key: const ValueKey('globePhotos'),
             child: RepaintBoundary(
@@ -594,12 +742,17 @@ class _ProfilePhotoGlobeState extends State<ProfilePhotoGlobe>
     }
     final t = _growCurve.value;
     final drawn = globe.pinsAt(_followed);
+    final wishDrawn = _wishFollowed.isEmpty
+        ? const <String, Offset>{}
+        : globe.wishPinsAt(_wishFollowed);
     final visible = _visibleRect(box, widget.padding);
     final size = Size.square(PinCardPlace.photoSide(box));
 
     // The post shown big: where it grows from (none round the back).
     final shown = _shown;
-    final shownAt = shown == null ? null : drawn[shown.key];
+    final shownAt = shown == null
+        ? null
+        : (shown.wish ? wishDrawn : drawn)[shown.key];
     final shownSmall = shownAt == null
         ? null
         : PinCardPlace.over(shownAt, size).card;
@@ -613,7 +766,7 @@ class _ProfilePhotoGlobeState extends State<ProfilePhotoGlobe>
       if (placed.length >= _maxPhotos) break;
       final id = photo.pin.postId!;
       // Grown from its pin: drawn big below, not small here.
-      if (id == shown?.pin.postId) continue;
+      if (shown != null && !shown.wish && id == shown.pin.postId) continue;
       final at = drawn[photo.key];
       if (at == null || !tried.add(at)) continue;
       final rect = PinCardPlace.over(at, size).card;
@@ -623,6 +776,26 @@ class _ProfilePhotoGlobeState extends State<ProfilePhotoGlobe>
       if (taken.any((other) => _covers(other, rect))) continue;
       taken.add(rect);
       placed.add((id, rect, photo.pin.thumb!, photo.pin.photos));
+    }
+    // The wishlist's, where the person's own leave room: the same rules.
+    final triedWish = <Offset>{};
+    for (final spot in _wishPhotos) {
+      if (placed.length >= _maxPhotos) break;
+      if (shown != null && shown.wish && spot.key == shown.key) continue;
+      final at = wishDrawn[spot.key];
+      if (at == null || !triedWish.add(at)) continue;
+      final rect = PinCardPlace.over(at, size).card;
+      if (!rect.overlaps(visible)) continue;
+      if (taken.any((other) => _covers(other, rect))) continue;
+      taken.add(rect);
+      final first = spot.posts.first;
+      placed.add((
+        _wishPhotoId(spot),
+        rect,
+        first.thumb!,
+        // Several posts there: the layers mark, as for several photos.
+        math.max(first.photos, spot.posts.length),
+      ));
     }
     _photoHits = [for (final (id, rect, _, _) in placed) (id, rect)];
 
@@ -695,8 +868,7 @@ class _ProfilePhotoGlobeState extends State<ProfilePhotoGlobe>
       final playVideo = big && _grow.isCompleted;
       final key = (
         shown,
-        shown.block,
-        shown.loaded,
+        shown.version,
         t,
         big,
         heart,
@@ -726,6 +898,17 @@ class _ProfilePhotoGlobeState extends State<ProfilePhotoGlobe>
                   onPhotoTap: () => _big ? _shrink() : _expand(shown),
                   onShareTap: _openShare,
                   onCommentsTap: _openComments,
+                  onAuthorTap: _openAuthor,
+                  onPost: (index) {
+                    if (!identical(_shown, shown) || shown.index == index) {
+                      return;
+                    }
+                    setState(() {
+                      shown
+                        ..index = index
+                        ..version += 1;
+                    });
+                  },
                 ),
               ),
             );
@@ -771,19 +954,47 @@ class _ProfilePhotoGlobeState extends State<ProfilePhotoGlobe>
   static const double _grownMargin = AppSpacing.md;
 }
 
-/// A post grown from its photo on its pin.
-class _ShownPost {
-  _ShownPost({
-    required this.pin,
-    required this.key,
-    required this.bloc,
-    required this.block,
-  });
+/// A wishlist spot with a picture: its posts, the one whose photo is on the
+/// pin first.
+typedef _WishSpot = ({String key, List<TravelPin> posts});
 
-  final TravelPin pin;
+/// A post grown from its photo on its pin — or a wishlist spot's posts, one
+/// shown at a time.
+class _ShownPost {
+  _ShownPost({required this.key, required this.items, this.wish = false});
 
   /// The key the globe knows its pin by.
   final String key;
+
+  /// A wishlist pin's (the globe has it among those:
+  /// [GlobeController.wishPinsAt]).
+  final bool wish;
+
+  /// Its posts, the one grown from the pin first.
+  final List<_ShownItem> items;
+
+  /// The one shown (swiped to).
+  int index = 0;
+
+  /// Moved on whenever what is shown changes: a post in, another swiped to.
+  int version = 0;
+
+  _ShownItem get current => items[index];
+
+  /// The pin it grew from.
+  TravelPin get pin => items.first.pin;
+}
+
+/// One of a [_ShownPost]'s posts.
+class _ShownItem {
+  _ShownItem({
+    required this.pin,
+    required this.bloc,
+    required this.block,
+    required this.counted,
+  });
+
+  final TravelPin pin;
 
   /// Its likes, save and counts.
   final PostBloc bloc;
@@ -791,6 +1002,9 @@ class _ShownPost {
   /// The post: a stand-in made from the pin (its photo) until it is in.
   PostBlock block;
   bool loaded = false;
+
+  /// Whether its counts have been asked for (they need whose it is).
+  bool counted;
 }
 
 /// [_ShownPost] grown: Trends' card, with the post's own like, save and
@@ -807,6 +1021,8 @@ class _ShownCard extends StatelessWidget {
     this.onPhotoTap,
     this.onShareTap,
     this.onCommentsTap,
+    this.onAuthorTap,
+    this.onPost,
     super.key,
   });
 
@@ -820,14 +1036,33 @@ class _ShownCard extends StatelessWidget {
   final ValueSetter<PostBlock>? onShareTap;
   final ValueSetter<PostBlock>? onCommentsTap;
 
+  /// A wishlist post's author tapped (its card says whose it is).
+  final ValueSetter<PostBlock>? onAuthorTap;
+
+  /// Another of its posts swiped to.
+  final ValueChanged<int>? onPost;
+
   @override
   Widget build(BuildContext context) {
-    final loaded = shown.loaded;
+    final item = shown.current;
+    final loaded = item.loaded;
+    final several = shown.items.length > 1;
     return BlocBuilder<PostBloc, PostState>(
-      bloc: shown.bloc,
+      bloc: item.bloc,
       builder: (context, state) => PostPinCard(
-        block: shown.block,
+        block: item.block,
         photoOnly: true,
+        // Someone else's post (a wishlist's): whose it is.
+        showAuthor: shown.wish,
+        onAuthorTap: () => onAuthorTap?.call(item.block),
+        posts: several
+            ? PinCardPosts(
+                key: ValueKey('wishPosts:${shown.key}'),
+                blocks: [for (final item in shown.items) item.block],
+                dots: grown.clamp(0.0, 1.0),
+                onPost: (index) => onPost?.call(index),
+              )
+            : null,
         isLiked: state.isLiked,
         isBookmarked: state.isBookmarked,
         likesCount: state.likes,
@@ -845,22 +1080,22 @@ class _ShownCard extends StatelessWidget {
                 if (!state.isLiked && heart?.duration != null) {
                   unawaited(heart!.forward(from: 0));
                 }
-                shown.bloc.add(const PostLikeRequested());
+                item.bloc.add(const PostLikeRequested());
               }
             : null,
         onSaveTap: loaded
-            ? () => shown.bloc.add(const PostBookmarkRequested())
+            ? () => item.bloc.add(const PostBookmarkRequested())
             : null,
         wishlist: loaded
             ? wishlistButtonOf(
                 context,
-                block: shown.block,
-                bloc: shown.bloc,
+                block: item.block,
+                bloc: item.bloc,
                 state: state,
               )
             : null,
-        onShareTap: loaded ? () => onShareTap?.call(shown.block) : null,
-        onCommentsTap: loaded ? () => onCommentsTap?.call(shown.block) : null,
+        onShareTap: loaded ? () => onShareTap?.call(item.block) : null,
+        onCommentsTap: loaded ? () => onCommentsTap?.call(item.block) : null,
       ),
     );
   }

@@ -89,18 +89,22 @@ class _TrendsGlobeViewState extends State<TrendsGlobeView>
 
   StreamSubscription<int>? _reselect;
 
+  /// The spinner over the globe while the Trends tab's tap asks again (the
+  /// globe takes every drag, so it is never pulled).
+  final _refresh = GlobalKey<RefreshIndicatorState>();
+
   @override
   void initState() {
     super.initState();
     unawaited(_fetch());
     // The Trends tab tapped again: back to the whole globe, and the posts
-    // asked for anew.
+    // asked for anew, the spinner up until they are in.
     _reselect = TabReselect.taps
         .where((tab) => tab == TrendsGlobeView.tab)
         .listen((_) {
           if (_big) _shrink();
           _globe.reset();
-          unawaited(_fetch());
+          unawaited(_refresh.currentState?.show() ?? _fetch());
         });
   }
 
@@ -345,6 +349,16 @@ class _TrendsGlobeViewState extends State<TrendsGlobeView>
 
   @override
   Widget build(BuildContext context) {
+    return RefreshIndicator.adaptive(
+      key: _refresh,
+      onRefresh: _fetch,
+      // Shown from the tab only: no list in here to pull.
+      notificationPredicate: (_) => false,
+      child: _globeAndPhotos(context),
+    );
+  }
+
+  Widget _globeAndPhotos(BuildContext context) {
     final below = NavBarInset.of(context);
     return LayoutBuilder(
       builder: (context, constraints) {

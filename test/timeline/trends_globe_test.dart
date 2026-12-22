@@ -17,6 +17,7 @@ import 'package:treepnet/feed/new_feed/post_pin_card.dart';
 import 'package:treepnet/l10n/l10n.dart';
 import 'package:treepnet/map/geo_regions.dart';
 import 'package:treepnet/map/globe_view.dart';
+import 'package:treepnet/navigation/tab_reselect.dart';
 import 'package:treepnet/search/search.dart';
 import 'package:treepnet/timeline/timeline.dart';
 import 'package:user_repository/user_repository.dart';
@@ -423,6 +424,60 @@ void main() {
     await tester.pump();
     expect(asked, 2);
     expect(_drawn(tester), ['https://p/istanbul.jpg']);
+    await end(tester);
+  });
+
+  testWidgets('the Trends tab tapped again: the spinner up while the posts '
+      'are asked again, the new ones on the globe once in', (tester) async {
+    var asked = 0;
+    final again = Completer<TrendsGlobe>();
+    when(() => posts.trendsGlobe()).thenAnswer((_) {
+      asked++;
+      return asked == 1
+          ? Future.value(
+              TrendsGlobe(
+                regions: const {},
+                pins: [_pin('istanbul', 41.01, 28.97)],
+              ),
+            )
+          : again.future;
+    });
+    await pump(tester);
+    expect(_drawn(tester), ['https://p/istanbul.jpg']);
+    expect(find.byType(RefreshProgressIndicator), findsNothing);
+
+    TabReselect.tapped(TrendsGlobeView.tab);
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(asked, 2);
+    expect(find.byType(RefreshProgressIndicator), findsOneWidget);
+
+    again.complete(
+      TrendsGlobe(
+        regions: const {},
+        pins: [_pin('tashkent', 41.31, 69.24), _pin('istanbul', 41.01, 28.97)],
+      ),
+    );
+    for (var i = 0; i < 60; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(find.byType(RefreshProgressIndicator), findsNothing);
+    expect(_drawn(tester), contains('https://p/tashkent.jpg'));
+    await end(tester);
+  });
+
+  testWidgets('another tab tapped again: nothing asked', (tester) async {
+    var asked = 0;
+    when(() => posts.trendsGlobe()).thenAnswer((_) async {
+      asked++;
+      return TrendsGlobe.empty;
+    });
+    await pump(tester);
+    TabReselect.tapped(4);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(asked, 1);
+    expect(find.byType(RefreshProgressIndicator), findsNothing);
     await end(tester);
   });
 

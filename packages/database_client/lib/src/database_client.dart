@@ -340,6 +340,12 @@ abstract class PostsBaseRepository {
     int offset = 0,
   });
 
+  /// [userId]'s wishlist as their globe shows it, from the server
+  /// (`wishlist_globe`): a pin per post the viewer may see, newest first, and
+  /// how many of them are in each region. Asked again whenever the user's
+  /// own wishlist changes on this phone, so their own globe follows it.
+  Stream<TravelMap> wishlistGlobeOf({required String userId});
+
   /// The counts and the viewer's state for every post in [postIds], in one
   /// live query, keyed by post id. A post that isn't on this device is left
   /// out.
@@ -3899,6 +3905,33 @@ WHERE user_id = ?1 AND story_id = ?2 AND region_iso = ?3
         .cast<Map<String, dynamic>>()
         .map(User.fromJson)
         .toList(growable: false);
+  }
+
+  @override
+  Stream<TravelMap> wishlistGlobeOf({required String userId}) {
+    if (!_uuidShape.hasMatch(userId)) return const Stream.empty();
+    return _powerSyncRepository
+        .db()
+        // The user's own rows (the only ones on the phone): a change to them
+        // asks the server again. Anyone else's globe is asked for once.
+        .watch(
+          'SELECT post_id FROM wishlists WHERE user_id = ?1 ORDER BY post_id',
+          parameters: [userId],
+        )
+        .map((rows) => [for (final row in rows) row['post_id'] as String?])
+        .distinct(listEquals)
+        .asyncMap((_) async {
+          final rows = await _powerSyncRepository
+              .postgrest()
+              .rpc<List<dynamic>>(
+                'wishlist_globe',
+                params: {'p_user': userId},
+              );
+          final row = rows.whereType<Map<String, dynamic>>().firstOrNull;
+          return row == null
+              ? const TravelMap(regions: {}, pins: [])
+              : TravelMap.fromRow(row);
+        });
   }
 
   /// From the server, as [getPostLikers]: the phone keeps only the user's

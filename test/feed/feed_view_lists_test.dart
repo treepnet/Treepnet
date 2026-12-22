@@ -255,6 +255,32 @@ void main() {
     await settle(tester);
   });
 
+  testWidgets('the Feed tab tapped again at the first post: the feed on '
+      'screen refreshed, its spinner up until the new page is in', (
+    tester,
+  ) async {
+    // As on the server now: the new feed alone, no stories.
+    AppFeatures.off.value = {AppFeature.classicFeed, AppFeature.stories};
+    FeedModeStore.mode.value = FeedMode.globe;
+    final states = StreamController<FeedState>.broadcast();
+    addTearDown(states.close);
+    whenListen(feed, states.stream, initialState: const FeedState.initial());
+    await pump(tester);
+    await settle(tester);
+    verifyNever(() => feed.add(const FeedRefreshRequested()));
+
+    FeedPageController().tabTappedAgain();
+    await settle(tester);
+    verify(() => feed.add(const FeedRefreshRequested())).called(1);
+    expect(find.byType(RefreshProgressIndicator), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.byType(RefreshProgressIndicator), findsOneWidget);
+
+    states.add(const FeedState.initial());
+    await settle(tester);
+    expect(find.byType(RefreshProgressIndicator), findsNothing);
+  });
+
   test('the feed picked before, read at start-up', () async {
     SharedPreferences.setMockInitialValues({'treepnet_feed_mode': 'globe'});
     FeedModeStore.restore(await SharedPreferences.getInstance());

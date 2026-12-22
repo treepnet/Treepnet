@@ -82,6 +82,13 @@ class _UserProfileViewState extends State<UserProfileView> {
   final _nestedKey = GlobalKey<NestedScrollViewState>();
   StreamSubscription<int>? _reselect;
 
+  /// The pull to refresh, and what it asks the server for again.
+  final _pull = GlobalKey<ProfilePullRefreshState>();
+  final _refresh = ProfileRefresh();
+
+  /// How much of the tab under the header the pinned bars cover.
+  SliverOverlapAbsorberHandle? _overlap;
+
   @override
   void initState() {
     super.initState();
@@ -101,8 +108,35 @@ class _UserProfileViewState extends State<UserProfileView> {
           ),
         );
       }
+      // And refreshed, its spinner shown as for a pull.
+      final pull = _pull.currentState;
+      if (pull != null) unawaited(pull.show());
     });
   }
+
+  /// Whether a finger coming down at [position] may pull to refresh: the
+  /// profile at its top (pulled back down to it first, a second pull
+  /// refreshes) and the finger above the tab under the header. A drag on
+  /// the globe turns the globe.
+  bool _startsPull(Offset position) {
+    final nested = _nestedKey.currentState;
+    final outer = nested?.outerController;
+    if (outer == null || !outer.hasClients || outer.offset > 0.5) return false;
+    final box = nested!.context.findRenderObject();
+    if (box is! RenderBox || !box.attached) return false;
+    // At its top, all above the tab is the header: the part that scrolls
+    // away, and the pinned bars.
+    final tabTop =
+        box.localToGlobal(Offset.zero).dy +
+        outer.position.maxScrollExtent +
+        (_overlap?.layoutExtent ?? 0);
+    return position.dy < tabTop;
+  }
+
+  /// The parts not kept live, asked again; the spinner stays until they are
+  /// in (at most 15s).
+  Future<void> _onRefresh() =>
+      _refresh().timeout(const Duration(seconds: 15), onTimeout: () {});
 
   @override
   void dispose() {
@@ -152,8 +186,8 @@ class _UserProfileViewState extends State<UserProfileView> {
                   // bars brings the header back.)
                   final onMap = tabController.index == 0;
                   Widget buildScaffold(ProfileAccess access) {
-                    // No pull-to-refresh on the profile — the header, counts and
-                    // grid are all live streams, so there is nothing to re-fetch.
+                    // The header, counts and grid are live: a refresh asks
+                    // again for what isn't (ProfileRefresh).
                     return NestedScrollView(
                       key: _nestedKey,
                       // Keep the OUTER scroll live on both tabs so the profile
@@ -173,12 +207,13 @@ class _UserProfileViewState extends State<UserProfileView> {
                       floatHeaderSlivers: false,
                       controller: _controller,
                       headerSliverBuilder: (context, innerBoxIsScrolled) {
+                        final overlap = _overlap =
+                            NestedScrollView.sliverOverlapAbsorberHandleFor(
+                              context,
+                            );
                         return [
                           SliverOverlapAbsorber(
-                            handle:
-                                NestedScrollView.sliverOverlapAbsorberHandleFor(
-                                  context,
-                                ),
+                            handle: overlap,
                             sliver: MultiSliver(
                               children: [
                                 UserProfileAppBar(
@@ -268,13 +303,19 @@ class _UserProfileViewState extends State<UserProfileView> {
                         ),
                         // The globe alone fills the tab bar's room too.
                         ProfileAccess.visible when !grid =>
-                          UserProfileTravelMap(userId: widget.userId),
+                          UserProfileTravelMap(
+                            userId: widget.userId,
+                            refresh: _refresh,
+                          ),
                         ProfileAccess.visible => TabBarView(
                           physics: onMap
                               ? const NeverScrollableScrollPhysics()
                               : null,
                           children: [
-                            UserProfileTravelMap(userId: widget.userId),
+                            UserProfileTravelMap(
+                              userId: widget.userId,
+                              refresh: _refresh,
+                            ),
                             PostsPage(
                               key: _gridKey,
                               sponsoredPost: props.sponsoredPost,
@@ -288,8 +329,15 @@ class _UserProfileViewState extends State<UserProfileView> {
                   // Locked for a private account the viewer doesn't follow,
                   // and for everyone its owner blocked — even when it is
                   // public to everyone else (see ProfileAccess).
-                  return buildScaffold(
-                    context.select((UserProfileBloc b) => b.state.access),
+                  return ProfilePullRefresh(
+                    key: _pull,
+                    onRefresh: _onRefresh,
+                    startsAt: _startsPull,
+                    // Out from under the pinned top bar.
+                    edgeOffset: kToolbarHeight,
+                    child: buildScaffold(
+                      context.select((UserProfileBloc b) => b.state.access),
+                    ),
                   );
                 },
               );

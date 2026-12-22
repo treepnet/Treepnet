@@ -122,7 +122,8 @@ class BottomNavBar extends StatelessWidget {
     }
     if (index == 0) {
       if (!(index == navigationShell.currentIndex)) return;
-      FeedPageController().scrollToTop();
+      // Back to the top; at the first post already, refreshed.
+      FeedPageController().tabTappedAgain();
     } else if (index != 2 && index == navigationShell.currentIndex) {
       // Trends, Chat and the profile go back to their top too.
       TabReselect.tapped(index);

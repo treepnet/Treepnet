@@ -23,12 +23,16 @@ void main() {
   late ScrollController stories;
   late int tab;
   late List<int> shownTabs;
+  late int refreshed;
+
+  void refresh() => refreshed++;
 
   Future<void> setUpFeed(WidgetTester tester) async {
     posts = ScrollController();
     stories = ScrollController();
     tab = 0;
     shownTabs = [];
+    refreshed = 0;
     await tester.pumpWidget(_tabs(posts, stories));
     FeedPageController()
       ..init(
@@ -40,7 +44,8 @@ void main() {
           tab = t;
         },
       )
-      ..attachStoriesScroll(stories);
+      ..attachStoriesScroll(stories)
+      ..attachRefresh(posts, refresh);
     posts.jumpTo(2000);
     stories.jumpTo(1500);
     await tester.pump();
@@ -49,7 +54,8 @@ void main() {
   tearDown(() {
     FeedPageController()
       ..detach(posts)
-      ..detachStoriesScroll(stories);
+      ..detachStoriesScroll(stories)
+      ..detachRefresh(posts, refresh);
   });
 
   testWidgets('tapping Feed again on Posts scrolls the posts up', (
@@ -90,5 +96,60 @@ void main() {
     await tester.pumpAndSettle();
     expect(posts.offset, 2000);
     expect(shownTabs, isEmpty);
+  });
+
+  group('the Feed tab tapped again', () {
+    testWidgets('further down: back to the top, not refreshed', (tester) async {
+      await setUpFeed(tester);
+      FeedPageController().tabTappedAgain();
+      await tester.pumpAndSettle();
+      expect(posts.offset, 0);
+      expect(refreshed, 0);
+    });
+
+    testWidgets('at the first post: refreshed, nothing scrolled', (
+      tester,
+    ) async {
+      await setUpFeed(tester);
+      posts.jumpTo(0);
+      FeedPageController().tabTappedAgain();
+      await tester.pumpAndSettle();
+      expect(refreshed, 1);
+      expect(stories.offset, 1500);
+    });
+
+    testWidgets('a little way down still goes to the top first', (
+      tester,
+    ) async {
+      await setUpFeed(tester);
+      posts.jumpTo(30);
+      FeedPageController().tabTappedAgain();
+      await tester.pumpAndSettle();
+      expect(posts.offset, 0);
+      expect(refreshed, 0);
+    });
+
+    testWidgets('on Stories: the Stories grid to its top, never refreshed', (
+      tester,
+    ) async {
+      await setUpFeed(tester);
+      posts.jumpTo(0);
+      tab = 1;
+      FeedPageController().tabTappedAgain();
+      await tester.pumpAndSettle();
+      expect(stories.offset, 0);
+      expect(refreshed, 0);
+    });
+
+    testWidgets('the list gone: nothing (no assert)', (tester) async {
+      await setUpFeed(tester);
+      posts.jumpTo(0);
+      FeedPageController()
+        ..detachRefresh(posts, refresh)
+        ..detach(posts);
+      FeedPageController().tabTappedAgain();
+      await tester.pumpAndSettle();
+      expect(refreshed, 0);
+    });
   });
 }

@@ -58,6 +58,10 @@ class GlobeHarness {
     when(
       () => posts.travelMapOf(userId: 'author'),
     ).thenAnswer((_) async => tashkentMap);
+    // No wishlist, unless a test gives one.
+    when(
+      () => posts.wishlistGlobeOf(userId: any(named: 'userId')),
+    ).thenAnswer((_) => const Stream<TravelMap>.empty());
   }
 
   final app = MockAppBloc();

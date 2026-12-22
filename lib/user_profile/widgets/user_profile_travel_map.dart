@@ -13,6 +13,7 @@ import 'package:treepnet/map/map.dart';
 import 'package:treepnet/navigation/tab_reselect.dart';
 import 'package:treepnet/navigation/view/nav_bar_inset.dart';
 import 'package:treepnet/user_profile/widgets/profile_photo_globe.dart';
+import 'package:treepnet/user_profile/widgets/profile_pull_refresh.dart';
 
 /// Profile tab showing the user's "travel map": every ISO 3166-2 region they
 /// have posted from is highlighted on an interactive globe, each post's
@@ -22,7 +23,7 @@ import 'package:treepnet/user_profile/widgets/profile_photo_globe.dart';
 /// which left dead space underneath once the profile header collapsed and the
 /// tab grew.
 class UserProfileTravelMap extends StatefulWidget {
-  const UserProfileTravelMap({required this.userId, super.key});
+  const UserProfileTravelMap({required this.userId, this.refresh, super.key});
 
   /// Breathing room so the map doesn't touch the panel edges.
   static const _inset = 5.0;
@@ -33,6 +34,9 @@ class UserProfileTravelMap extends StatefulWidget {
   static const _belowCount = AppSpacing.sm + 28 + AppSpacing.sm;
 
   final String userId;
+
+  /// The profile's refresh: the wishlist is asked again (the rest is live).
+  final ProfileRefresh? refresh;
 
   @override
   State<UserProfileTravelMap> createState() => _UserProfileTravelMapState();
@@ -79,6 +83,7 @@ class _UserProfileTravelMapState extends State<UserProfileTravelMap>
 
   @override
   void dispose() {
+    widget.refresh?.remove(_askWishesAgain);
     _overlapHandle?.removeListener(_onOverlapChanged);
     _reselect?.cancel();
     _globeController.dispose();
@@ -102,6 +107,18 @@ class _UserProfileTravelMapState extends State<UserProfileTravelMap>
   /// worked out from it.
   List<({double lat, double lng, String? name})> _points = const [];
 
+  /// The person's wishlist as the server shows it to the viewer: its posts'
+  /// pins (newest first), their places as the globe takes them, and how
+  /// many are in each region.
+  List<TravelPin> _wishes = const [];
+  List<({double lat, double lng, String? name})> _wishPoints = const [];
+  Map<String, int> _wishRegions = const {};
+
+  /// The wishlist's (asked again on its own), and a refresh waiting for its
+  /// answer.
+  StreamSubscription<TravelMap>? _wishSub;
+  Completer<void>? _wishAsked;
+
   /// The globe flies back to its opening view when the Profile tab is
   /// tapped again, as the profile itself goes back to its top.
   final _globeController = GlobeController();
@@ -111,6 +128,7 @@ class _UserProfileTravelMapState extends State<UserProfileTravelMap>
   void initState() {
     super.initState();
     _subscribe();
+    widget.refresh?.add(_askWishesAgain);
     _reselect = TabReselect.taps.where((tab) => tab == 4).listen((_) {
       // Only on the tab's own profile, at the root of the tab.
       if (mounted && (ModalRoute.of(context)?.isFirst ?? false)) {
@@ -122,6 +140,10 @@ class _UserProfileTravelMapState extends State<UserProfileTravelMap>
   @override
   void didUpdateWidget(covariant UserProfileTravelMap oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.refresh != widget.refresh) {
+      oldWidget.refresh?.remove(_askWishesAgain);
+      widget.refresh?.add(_askWishesAgain);
+    }
     if (oldWidget.userId == widget.userId) return;
     _unsubscribe();
     _visited = const {};
@@ -129,6 +151,9 @@ class _UserProfileTravelMapState extends State<UserProfileTravelMap>
     _storyPoints = const [];
     _pins = const [];
     _points = const [];
+    _wishes = const [];
+    _wishPoints = const [];
+    _wishRegions = const {};
     _subscribe();
   }
 
@@ -178,6 +203,55 @@ class _UserProfileTravelMapState extends State<UserProfileTravelMap>
           });
         }, onError: ignore),
     ]);
+    _wishSub = _watchWishes();
+  }
+
+  /// The wishlist (switched off: none, nor its asking). The server's answer,
+  /// asked again whenever the person's wishlist changes on the phone.
+  StreamSubscription<TravelMap>? _watchWishes() {
+    if (!AppFeatures.isOn(AppFeature.wishlist)) return null;
+    return context
+        .read<PostsRepository>()
+        .wishlistGlobeOf(userId: widget.userId)
+        .listen(
+          (wishes) {
+            _wishesIn();
+            final points = wishes.postPoints;
+            final samePoints = listEquals(points, _wishPoints);
+            final sameRegions = mapEquals(wishes.regions, _wishRegions);
+            if (samePoints && sameRegions && listEquals(wishes.pins, _wishes)) {
+              return;
+            }
+            setState(() {
+              _wishes = wishes.pins;
+              // The same again: the globe keeps what it worked out from them.
+              if (!samePoints) _wishPoints = points;
+              if (!sameRegions) _wishRegions = wishes.regions;
+            });
+          },
+          // The last answer stays.
+          onError: (Object _) => _wishesIn(),
+        );
+  }
+
+  /// The profile refreshed: the wishlist asked of the server again (someone
+  /// else's is otherwise asked once). Done once it answers.
+  Future<void> _askWishesAgain() {
+    if (!mounted || !AppFeatures.isOn(AppFeature.wishlist)) {
+      return Future.value();
+    }
+    _wishesIn();
+    unawaited(_wishSub?.cancel());
+    final asked = _wishAsked = Completer<void>();
+    _wishSub = _watchWishes();
+    return asked.future;
+  }
+
+  /// An answer (or a failure): a refresh waiting for it is done.
+  void _wishesIn() {
+    final asked = _wishAsked;
+    _wishAsked = null;
+    if (asked != null && !asked.isCompleted) asked.complete();
   }
 
   void _unsubscribe() {
@@ -185,6 +259,9 @@ class _UserProfileTravelMapState extends State<UserProfileTravelMap>
       unawaited(subscription.cancel());
     }
     _subscriptions.clear();
+    unawaited(_wishSub?.cancel());
+    _wishSub = null;
+    _wishesIn();
   }
 
   @override
@@ -224,6 +301,9 @@ class _UserProfileTravelMapState extends State<UserProfileTravelMap>
       visitedCounts: _visited,
       points: _points,
       pins: _pins,
+      wishes: _wishes,
+      wishPoints: _wishPoints,
+      wishRegions: _wishRegions,
       viewerId: context.read<AppBloc>().state.user.id,
       grownTop: UserProfileTravelMap._belowCount,
       padding: EdgeInsets.only(

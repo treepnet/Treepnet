@@ -58,6 +58,9 @@ class GlobeView extends StatefulWidget {
     this.onTargetTap,
     this.tapAnyRegion = false,
     this.onPinTap,
+    this.wishPoints = const [],
+    this.wishRegions = const {},
+    this.onWishTap,
     this.focusBounds,
     this.focusToken = 0,
     this.focusMaxZoom = 6,
@@ -92,6 +95,21 @@ class GlobeView extends StatefulWidget {
 
   /// [GlobeLook.picker]: called for a tap on one of the pins.
   final ValueSetter<({double lat, double lng, String? name})>? onPinTap;
+
+  /// The places of the posts on the person's wishlist: a pin each in its own
+  /// look (a pin with a plus), under [points]' pins. Zoomed out, a region's
+  /// merge into one, as [points]' do; in a region that has any of [points]
+  /// only that one shows until they spread out. None count as visited.
+  final List<({double lat, double lng, String? name})> wishPoints;
+
+  /// How many of the wishlist's posts are in each region (ISO 3166-2): a
+  /// region not in [visitedCounts] gets its border in the travel-map colour
+  /// of that number; a coloured one stays as it is.
+  final Map<String, int> wishRegions;
+
+  /// A tap on one of the [wishPoints]' pins (on a region's merged one, its
+  /// only spot; one of several spots flies in to them instead).
+  final ValueSetter<({double lat, double lng, String? name})>? onWishTap;
 
   /// Where to look: applied on first load and whenever [focusToken] changes
   /// (the old flat map's `focusBounds`).
@@ -253,6 +271,12 @@ class GlobeController extends ChangeNotifier {
   /// pin round the back is not in the answer.
   Map<String, Offset> pinsAt(Set<String> keys) =>
       _view?._drawnPinsAt(keys) ?? const {};
+
+  /// [pinsAt] for the wishlist's pins ([GlobeView.wishPoints]), by their
+  /// [pinKeyOf] keys: none while only the person's own pin shows in their
+  /// region (zoomed out).
+  Map<String, Offset> wishPinsAt(Set<String> keys) =>
+      _view?._drawnWishPinsAt(keys) ?? const {};
 
   /// The key [pinsAt] knows [point]'s pin by.
   static String pinKeyOf(({double lat, double lng}) point) =>
@@ -671,14 +695,11 @@ class _GlobeViewState extends State<GlobeView>
   /// The pins spread out or gather in a little more.
   void _onSplitFrame() => widget.controller?._frames.fire();
 
-  /// See [GlobeController.pinsAt]: one pass over the scene, by pin key, with
-  /// the painter's own projection and pin merging (see [_GlobePainter.paint]),
-  /// so what follows a pin stays on it to the pixel.
-  Map<String, Offset> _drawnPinsAt(Set<String> wanted) {
-    final scene = _scene;
+  /// Where the painter puts a point of the sphere now, in the globe's box
+  /// (null round the back); null itself before the globe is laid out.
+  Offset? Function(_Anchor p)? _projector() {
     final view = _view;
-    final found = <String, Offset>{};
-    if (scene == null || view.isEmpty || wanted.isEmpty) return found;
+    if (view.isEmpty) return null;
     final r = _radius;
     final c = view.center;
     final l0 = _cam.lon * _deg;
@@ -687,17 +708,47 @@ class _GlobeViewState extends State<GlobeView>
     final sinL0 = math.sin(l0);
     final cosP0 = math.cos(p0);
     final sinP0 = math.sin(p0);
-    Offset? project(_Anchor p) {
+    return (p) {
       final a = p.x * cosL0 + p.y * sinL0;
       if (sinP0 * p.z + cosP0 * a < 0.02) return null;
       return Offset(
         c.dx + r * (p.y * cosL0 - p.x * sinL0),
         c.dy - r * (cosP0 * p.z - sinP0 * a),
       );
-    }
+    };
+  }
 
+  /// See [GlobeController.pinsAt]: one pass over the scene, by pin key, with
+  /// the painter's own projection and pin merging (see [_GlobePainter.paint]),
+  /// so what follows a pin stays on it to the pixel.
+  Map<String, Offset> _drawnPinsAt(Set<String> wanted) =>
+      _drawnAt(wanted, wishes: false);
+
+  /// [_drawnPinsAt] for the wishlist's pins (see [GlobeController.wishPinsAt]).
+  Map<String, Offset> _drawnWishPinsAt(Set<String> wanted) =>
+      _drawnAt(wanted, wishes: true);
+
+  Map<String, Offset> _drawnAt(Set<String> wanted, {required bool wishes}) {
+    final scene = _scene;
+    final project = _projector();
+    final found = <String, Offset>{};
+    if (scene == null || project == null || wanted.isEmpty) return found;
     final spread = Curves.easeOutCubic.transform(_split.value);
-    for (final group in scene.groups) {
+    // Each group: its pins, where they show merged, and where they spread
+    // out from. A wishlist group sharing its region with the person's own
+    // pins shows none merged (that pin alone shows), and spreads out from
+    // theirs.
+    final groups = wishes
+        ? [
+            for (final wish in scene.wishGroups)
+              if (spread > 0 || wish.under == null)
+                (pins: wish.pins.pins, at: wish.pins.at, from: wish.from),
+          ]
+        : [
+            for (final group in scene.groups)
+              (pins: group.pins, at: group.at, from: group.at),
+          ];
+    for (final group in groups) {
       Offset? merged;
       var mergedDone = false;
       for (final pin in group.pins) {
@@ -707,7 +758,7 @@ class _GlobeViewState extends State<GlobeView>
           at = project(pin.at);
         } else {
           if (!mergedDone) {
-            merged = project(group.at);
+            merged = project(spread <= 0 ? group.at : group.from);
             mergedDone = true;
           }
           if (spread <= 0) {
@@ -1205,22 +1256,40 @@ class _GlobeViewState extends State<GlobeView>
   /// measured to the pin's point — each flat map's own radius.
   double get _pinHitRadius => widget.look == GlobeLook.picker ? 28 : 24;
 
-  /// The pin nearest [at] within [_pinHitRadius], or null.
-  _GlobePin? _pinAt(Offset at) {
-    final scene = _scene;
-    if (scene == null) return null;
-    _GlobePin? best;
+  /// The one of [items] nearest [at] on screen (each where [place] says)
+  /// and how far it is from it; null when none is on the side facing you.
+  (T, double)? _nearest<T extends Object>(
+    Iterable<T> items,
+    ({double lat, double lng}) Function(T item) place,
+    Offset at,
+  ) {
+    T? best;
     var bestDistance = double.infinity;
-    for (final pin in scene.pins) {
-      final s = _project(pin.point.lng, pin.point.lat);
+    for (final item in items) {
+      final p = place(item);
+      final s = _project(p.lng, p.lat);
       if (s == null) continue;
       final d = (s - at).distance;
       if (d < bestDistance) {
         bestDistance = d;
-        best = pin;
+        best = item;
       }
     }
-    return bestDistance <= _pinHitRadius ? best : null;
+    return best == null ? null : (best, bestDistance);
+  }
+
+  static ({double lat, double lng}) _pinPlace(_GlobePin pin) =>
+      (lat: pin.point.lat, lng: pin.point.lng);
+
+  static ({double lat, double lng}) _groupPlace(_PinGroup group) =>
+      group.latLng;
+
+  /// The pin nearest [at] within [_pinHitRadius], or null.
+  _GlobePin? _pinAt(Offset at) {
+    final scene = _scene;
+    if (scene == null) return null;
+    final hit = _nearest(scene.pins, _pinPlace, at);
+    return hit != null && hit.$2 <= _pinHitRadius ? hit.$1 : null;
   }
 
   /// Whether each region's pins are merged into one (zoomed out).
@@ -1231,32 +1300,72 @@ class _GlobeViewState extends State<GlobeView>
   _GlobePin? _mergedPinAt(Offset at) {
     final group = _groupAt(at);
     if (group == null || group.pins.length == 1) return group?.pins.first;
+    _flyInto(group);
+    return null;
+  }
+
+  /// Flies in to where [group]'s pins show one by one.
+  void _flyInto(_PinGroup group) {
     _stopMotion();
     final c = group.latLng;
     _panTarget = (lon: c.lng, lat: c.lat);
     _zoomTarget = _clampZoom(math.max(_cam.zoom, _pinsSplitZoom));
     _ensureTicking();
     _cam.changed(); // listeners learn at once that a flight has begun
-    return null;
   }
 
   /// The merged pin nearest [at] within [_pinHitRadius], or null.
   _PinGroup? _groupAt(Offset at) {
     final scene = _scene;
     if (scene == null) return null;
-    _PinGroup? best;
-    var bestDistance = double.infinity;
-    for (final group in scene.groups) {
-      final c = group.latLng;
-      final s = _project(c.lng, c.lat);
-      if (s == null) continue;
-      final d = (s - at).distance;
-      if (d < bestDistance) {
-        bestDistance = d;
-        best = group;
-      }
+    final hit = _nearest(scene.groups, _groupPlace, at);
+    return hit != null && hit.$2 <= _pinHitRadius ? hit.$1 : null;
+  }
+
+  /// A tap on a wishlist pin opens its post ([GlobeView.onWishTap]); one on a
+  /// region's merged one of several spots flies in to them. False when none
+  /// is within [_pinHitRadius] of [at], or a pin of the person's own (drawn
+  /// over them) is as near.
+  bool _openWishAt(Offset at) {
+    final onTap = widget.onWishTap;
+    final scene = _scene;
+    if (onTap == null || scene == null || scene.wishPins.isEmpty) return false;
+    final merged = _pinsMerged;
+    final List<_GlobePin> spots;
+    final _PinGroup? group;
+    final double distance;
+    if (merged) {
+      // Only the merged ones drawn: none in a region with pins of its own.
+      final hit = _nearest(
+        [
+          for (final wish in scene.wishGroups)
+            if (wish.under == null) wish.pins,
+        ],
+        _groupPlace,
+        at,
+      );
+      if (hit == null) return false;
+      group = hit.$1;
+      spots = hit.$1.pins;
+      distance = hit.$2;
+    } else {
+      final hit = _nearest(scene.wishPins, _pinPlace, at);
+      if (hit == null) return false;
+      group = null;
+      spots = [hit.$1];
+      distance = hit.$2;
     }
-    return bestDistance <= _pinHitRadius ? best : null;
+    if (distance > _pinHitRadius) return false;
+    final own = merged
+        ? _nearest(scene.groups, _groupPlace, at)
+        : _nearest(scene.pins, _pinPlace, at);
+    if (own != null && own.$2 <= distance) return false;
+    if (spots.length == 1 || group == null) {
+      onTap(spots.first.point);
+    } else {
+      _flyInto(group);
+    }
+    return true;
   }
 
   void _openAt(Offset at) {
@@ -1266,6 +1375,8 @@ class _GlobeViewState extends State<GlobeView>
       if (hit != null) widget.onPinTap?.call(hit.point);
       return;
     }
+
+    if (_openWishAt(at)) return;
 
     // the old flat map's rule: a pin wins; otherwise only onboarding
     // ([GlobeView.tapAnyRegion]) reports the region under the tap. On the
@@ -1323,6 +1434,8 @@ class _GlobeViewState extends State<GlobeView>
         s.isFor(
           counts: widget.visitedCounts,
           points: widget.points,
+          wishPoints: widget.wishPoints,
+          wishRegions: widget.wishRegions,
           look: widget.look,
           lang: lang,
           fontFamily: fontFamily,
@@ -1332,6 +1445,8 @@ class _GlobeViewState extends State<GlobeView>
     return _scene = _GlobeScene.of(
       counts: widget.visitedCounts,
       points: widget.points,
+      wishPoints: widget.wishPoints,
+      wishRegions: widget.wishRegions,
       look: widget.look,
       lang: lang,
       fontFamily: fontFamily,
@@ -1564,6 +1679,19 @@ class _PinGroup {
   );
 }
 
+/// A region's wishlist pins. Zoomed out they show as one, unless the region
+/// has pins of the person's own ([under]): then only that one shows, and
+/// they spread out from it.
+class _WishGroup {
+  _WishGroup(this.pins, this.under);
+
+  final _PinGroup pins;
+  final _PinGroup? under;
+
+  /// Where the pins spread out from as the zoom crosses [_pinsSplitZoom].
+  _Anchor get from => under?.at ?? pins.at;
+}
+
 /// The old flat map's pin key — also the seen-state key,
 /// so both maps read and write the same entries.
 String _pinKey(double lat, double lng) => '$lat,$lng';
@@ -1608,6 +1736,8 @@ class _GlobeScene {
   _GlobeScene._({
     required this.counts,
     required this.points,
+    required this.wishPoints,
+    required this.wishRegions,
     required this.look,
     required this.lang,
     required this.fontFamily,
@@ -1615,6 +1745,9 @@ class _GlobeScene {
     required this.visited,
     required this.pins,
     required this.groups,
+    required this.wishBorders,
+    required this.wishPins,
+    required this.wishGroups,
     required this.pinCounts,
     required this.pinNames,
   });
@@ -1625,6 +1758,8 @@ class _GlobeScene {
   factory _GlobeScene.of({
     required Map<String, int> counts,
     required List<({double lat, double lng, String? name})> points,
+    required List<({double lat, double lng, String? name})> wishPoints,
+    required Map<String, int> wishRegions,
     required GlobeLook look,
     required String lang,
     required String? fontFamily,
@@ -1634,6 +1769,8 @@ class _GlobeScene {
       if (!scene.isFor(
         counts: counts,
         points: points,
+        wishPoints: wishPoints,
+        wishRegions: wishRegions,
         look: look,
         lang: lang,
         fontFamily: fontFamily,
@@ -1648,6 +1785,8 @@ class _GlobeScene {
     final scene = _GlobeScene.build(
       counts: counts,
       points: points,
+      wishPoints: wishPoints,
+      wishRegions: wishRegions,
       look: look,
       lang: lang,
       fontFamily: fontFamily,
@@ -1660,6 +1799,8 @@ class _GlobeScene {
   factory _GlobeScene.build({
     required Map<String, int> counts,
     required List<({double lat, double lng, String? name})> points,
+    required List<({double lat, double lng, String? name})> wishPoints,
+    required Map<String, int> wishRegions,
     required GlobeLook look,
     required String lang,
     required String? fontFamily,
@@ -1705,16 +1846,57 @@ class _GlobeScene {
           : null;
       byRegion.putIfAbsent(iso ?? pin.key, () => []).add(pin);
     }
+    final groups = {
+      for (final MapEntry(:key, :value) in byRegion.entries)
+        key: _PinGroup.of(value),
+    };
+
+    // The wishlist: a border round each region it has posts in that isn't
+    // coloured, and a pin per spot, merged by region as the pins above.
+    final wishBorders = <Color, List<_Layer>>{};
+    if (geo.isLoaded) {
+      for (final MapEntry(:key, :value) in wishRegions.entries) {
+        if (value <= 0 || counts.containsKey(key)) continue;
+        final region = geo.regionByIso(key);
+        if (region == null) continue;
+        wishBorders
+            .putIfAbsent(travelMapColorForCount(value), () => [])
+            .add(_GlobeData.region(region));
+      }
+    }
+    final wishPins = <String, _GlobePin>{};
+    for (final p in wishPoints) {
+      final label = geo.isLoaded ? _pinLabel(p, lang) : (p.name ?? '');
+      final key = _pinKey(p.lat, p.lng);
+      wishPins.putIfAbsent(key, () => _GlobePin(p, label)).label = label;
+      final name = p.name?.trim() ?? '';
+      if (name.isNotEmpty) pinNames.add(name.toLowerCase());
+    }
+    final wishByRegion = <String, List<_GlobePin>>{};
+    for (final pin in wishPins.values) {
+      final iso = geo.isLoaded
+          ? geo.regionAt(pin.point.lng, pin.point.lat)?.iso
+          : null;
+      wishByRegion.putIfAbsent(iso ?? pin.key, () => []).add(pin);
+    }
     return _GlobeScene._(
       counts: counts,
       points: points,
+      wishPoints: wishPoints,
+      wishRegions: wishRegions,
       look: look,
       lang: lang,
       fontFamily: fontFamily,
       geoLoaded: geo.isLoaded,
       visited: visited,
       pins: pins.values.toList(),
-      groups: [for (final group in byRegion.values) _PinGroup.of(group)],
+      groups: groups.values.toList(),
+      wishBorders: wishBorders,
+      wishPins: wishPins.values.toList(),
+      wishGroups: [
+        for (final MapEntry(:key, :value) in wishByRegion.entries)
+          _WishGroup(_PinGroup.of(value), groups[key]),
+      ],
       pinCounts: pinCounts,
       pinNames: pinNames,
     );
@@ -1728,6 +1910,8 @@ class _GlobeScene {
   bool isFor({
     required Map<String, int> counts,
     required List<({double lat, double lng, String? name})> points,
+    required List<({double lat, double lng, String? name})> wishPoints,
+    required Map<String, int> wishRegions,
     required GlobeLook look,
     required String lang,
     required String? fontFamily,
@@ -1737,7 +1921,9 @@ class _GlobeScene {
       this.fontFamily == fontFamily &&
       geoLoaded == GeoRegions.instance.isLoaded &&
       identical(this.counts, counts) &&
-      identical(this.points, points);
+      identical(this.points, points) &&
+      identical(this.wishPoints, wishPoints) &&
+      identical(this.wishRegions, wishRegions);
 
   /// Same rule as the flat map: the author's own name for the spot, else the
   /// region it falls in, in the app language.
@@ -1757,6 +1943,8 @@ class _GlobeScene {
 
   final Map<String, int> counts;
   final List<({double lat, double lng, String? name})> points;
+  final List<({double lat, double lng, String? name})> wishPoints;
+  final Map<String, int> wishRegions;
   final GlobeLook look;
   final String lang;
   final String? fontFamily;
@@ -1768,6 +1956,16 @@ class _GlobeScene {
 
   /// The pins by region, for the zoomed-out view.
   final List<_PinGroup> groups;
+
+  /// The regions the wishlist has posts in and the person hasn't been to,
+  /// by the colour of their border.
+  final Map<Color, List<_Layer>> wishBorders;
+
+  /// The wishlist's pins, one per spot.
+  final List<_GlobePin> wishPins;
+
+  /// The wishlist's pins by region, for the zoomed-out view.
+  final List<_WishGroup> wishGroups;
 
   /// How many points (posts + stories) sit at each pin key.
   final Map<String, int> pinCounts;
@@ -1853,6 +2051,68 @@ class _GlobeScene {
 
   /// The location picker's smaller pin.
   static final pickerPinStyle = pinStyle.copyWith(fontSize: 22);
+
+  /// A wishlist pin, around its point: the app's wishlist icon filled (a pin
+  /// with a plus in a circle), as big as the pin glyph and with its point
+  /// where that one's is.
+  static final wishPin = () {
+    // The icon's 24-unit box at the glyph's size (the glyph fills its em).
+    const s = 26 / 24;
+    // The glyph's point is at (12, 22) of its box: the icon's, at (10, 23),
+    // goes there.
+    const dx = -10 * s;
+    const dy = -_pinIconTop + 22 * s - 23 * s;
+    final icon = Path()
+      ..fillType = PathFillType.evenOdd
+      // The pin, cut round the badge.
+      ..moveTo(17.86, 10.5)
+      ..arcToPoint(
+        const Offset(3.26, 13.31),
+        radius: const Radius.circular(8),
+        largeArc: true,
+        clockwise: false,
+      )
+      ..lineTo(9.16, 22.54)
+      ..arcToPoint(
+        const Offset(10.84, 22.54),
+        radius: const Radius.circular(1),
+        clockwise: false,
+      )
+      ..lineTo(11.89, 20.91)
+      ..arcToPoint(const Offset(17.86, 10.5), radius: const Radius.circular(7))
+      ..close()
+      // Its hole.
+      ..addOval(Rect.fromCircle(center: const Offset(10, 9), radius: 2))
+      // The badge, and the plus cut out of it.
+      ..addOval(Rect.fromCircle(center: const Offset(18, 17.5), radius: 5.5))
+      ..addPolygon(const [
+        Offset(17, 14.1),
+        Offset(19, 14.1),
+        Offset(19, 16.5),
+        Offset(21.4, 16.5),
+        Offset(21.4, 18.5),
+        Offset(19, 18.5),
+        Offset(19, 20.9),
+        Offset(17, 20.9),
+        Offset(17, 18.5),
+        Offset(14.6, 18.5),
+        Offset(14.6, 16.5),
+        Offset(17, 16.5),
+      ], true);
+    return icon.transform(
+      Float64List.fromList([s, 0, 0, 0, 0, s, 0, 0, 0, 0, 1, 0, dx, dy, 0, 1]),
+    );
+  }();
+
+  /// White, as the pins of the person's own.
+  static final wishPinFill = Paint()..color = AppColors.white;
+
+  /// The black border under it, as under theirs (1.5 px outside it).
+  static final wishPinBorder = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 3
+    ..strokeJoin = StrokeJoin.round
+    ..color = AppColors.black;
 }
 
 /// A set of lng/lat rings, put on the sphere lazily at each level of detail on
@@ -2326,6 +2586,25 @@ class _GlobePainter extends CustomPainter {
         );
     }
 
+    // The regions the wishlist has posts in and the person hasn't been to:
+    // only their border, in the travel-map colour of how many there are.
+    for (final entry in scene.wishBorders.entries) {
+      final outline = Path();
+      for (final layer in entry.value) {
+        for (final ring in layer.at(visitedStep)) {
+          addRing(ring, outline: outline);
+        }
+      }
+      canvas.drawPath(
+        outline,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..strokeJoin = StrokeJoin.round
+          ..color = entry.key,
+      );
+    }
+
     // Pins and names, in the replaced map's layer order — the old flat map puts
     // its names over its pins, the picker its pins over its names. Every pin,
     // place name, country and province name is drawn, overlapping or not,
@@ -2360,7 +2639,46 @@ class _GlobePainter extends CustomPainter {
         g.paint(canvas, topLeft);
       }
 
+      // A wishlist pin: its own shape, white over a black border as the
+      // others (never dimmed).
+      void drawWish(Offset at) {
+        canvas
+          ..save()
+          ..translate(at.dx, at.dy)
+          ..drawPath(_GlobeScene.wishPin, _GlobeScene.wishPinBorder)
+          ..drawPath(_GlobeScene.wishPin, _GlobeScene.wishPinFill)
+          ..restore();
+      }
+
       final spread = Curves.easeOutCubic.transform(split?.value ?? 1);
+      final names = _atZoom(camera.zoom, _pinNamesZoom);
+      // The wishlist's pins first, under the person's own.
+      for (final wish in scene.wishGroups) {
+        if (spread <= 0) {
+          // A region's as one, where it has no pins of the person's own.
+          if (wish.under != null) continue;
+          if (project(wish.pins.at) < 0.02 || !onScreen(60)) continue;
+          drawWish(Offset(px, py));
+          continue;
+        }
+        // Each one sliding out from where its region's pin was to its own
+        // place, then there.
+        final fromVisible = spread < 1 && project(wish.from) >= 0.02;
+        final from = Offset(px, py);
+        for (final pin in wish.pins.pins) {
+          if (project(pin.at) < 0.02) continue;
+          final to = Offset(px, py);
+          final at = fromVisible ? Offset.lerp(from, to, spread)! : to;
+          px = at.dx;
+          py = at.dy;
+          if (!onScreen(60)) continue;
+          drawWish(at);
+          if (spread < 1 || !names || pin.label.isEmpty) continue;
+          final tp = _text(pin.label, scene.pinNameStyle, maxWidth: 96);
+          tp.paint(canvas, at.translate(-tp.width / 2, -nameTop));
+        }
+      }
+
       if (spread <= 0) {
         // One pin per region, dimmed only once all of its pins are.
         for (final group in scene.groups) {
@@ -2395,7 +2713,6 @@ class _GlobePainter extends CustomPainter {
         }
         return;
       }
-      final names = _atZoom(camera.zoom, _pinNamesZoom);
       for (final pin in scene.pins) {
         if (project(pin.at) < 0.02 || !onScreen(60)) continue;
         final at = Offset(px, py);

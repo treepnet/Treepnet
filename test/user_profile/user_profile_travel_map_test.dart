@@ -341,4 +341,75 @@ void main() {
     verifyNever(() => posts.storyPointsOf(userId: any(named: 'userId')));
     await tester.pump(const Duration(seconds: 1));
   });
+
+  group('the wishlist', () {
+    late StreamController<TravelMap> wishes;
+
+    setUp(() {
+      wishes = StreamController.broadcast();
+      addTearDown(wishes.close);
+      when(
+        () => posts.wishlistGlobeOf(userId: 'author'),
+      ).thenAnswer((_) => wishes.stream);
+    });
+
+    final wishlist = TravelMap(
+      regions: const {'RU-MOS': 2},
+      pins: [_pin('wish-1', 55.75, 37.62), _pin('wish-2', 55.45, 37.25)],
+    );
+
+    testWidgets('from the server, onto the globe; not counted as travels', (
+      tester,
+    ) async {
+      await pump(tester);
+      await answer(tester, posted: _pins, visited: const {'TR-34': 1});
+      wishes.add(wishlist);
+      await tester.pump();
+      await tester.pump();
+      expect(view(tester).wishPoints, [
+        (lat: 55.75, lng: 37.62, name: null),
+        (lat: 55.45, lng: 37.25, name: null),
+      ]);
+      expect(view(tester).wishRegions, {'RU-MOS': 2});
+      expect(
+        tester.widget<ProfilePhotoGlobe>(find.byType(ProfilePhotoGlobe)).wishes,
+        wishlist.pins,
+      );
+      // The travels are the person's own alone.
+      expect(view(tester).visitedCounts, {'TR-34': 1});
+      expect(
+        tester.widget<TravelCountBadge>(find.byType(TravelCountBadge)).visited,
+        {'TR-34': 1},
+      );
+
+      // The same places again, only a picture new: the globe keeps what it
+      // had (and what it worked out from it).
+      final before = view(tester);
+      final pictured = [
+        _pin('wish-1', 55.75, 37.62, thumb: 'https://p/w1.jpg'),
+        wishlist.pins.last,
+      ];
+      wishes.add(TravelMap(regions: const {'RU-MOS': 2}, pins: pictured));
+      await tester.pump();
+      await tester.pump();
+      expect(
+        tester.widget<ProfilePhotoGlobe>(find.byType(ProfilePhotoGlobe)).wishes,
+        pictured,
+      );
+      expect(identical(view(tester).wishPoints, before.wishPoints), isTrue);
+      expect(identical(view(tester).wishRegions, before.wishRegions), isTrue);
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('switched off: none, and never asked for', (tester) async {
+      AppFeatures.off.value = {AppFeature.wishlist};
+      addTearDown(() => AppFeatures.off.value = const {});
+      await pump(tester);
+      await answer(tester, posted: _pins, visited: const {'TR-34': 1});
+      expect(view(tester).wishPoints, isEmpty);
+      expect(view(tester).wishRegions, isEmpty);
+      verifyNever(() => posts.wishlistGlobeOf(userId: any(named: 'userId')));
+      await tester.pump(const Duration(seconds: 1));
+    });
+  });
 }

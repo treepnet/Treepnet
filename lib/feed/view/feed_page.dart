@@ -348,9 +348,18 @@ class _FeedBodyState extends State<FeedBody> {
   /// Close enough to the top to take new posts in place.
   bool get _atTop => (_position?.pixels ?? 0) <= 48;
 
+  /// The pull to refresh, shown from the Feed tab too (tapped again at the
+  /// first post).
+  final _refresh = GlobalKey<RefreshIndicatorState>();
+
+  void _refreshFromTab() => unawaited(_refresh.currentState?.show());
+
   @override
   void initState() {
     super.initState();
+    if (widget.scrollController case final scroll?) {
+      FeedPageController().attachRefresh(scroll, _refreshFromTab);
+    }
     final db = context.read<PowerSyncRepository>().db();
     _lastSyncedAt = db.currentStatus.lastSyncedAt;
     // Sync brings other people's posts, but the list only changed on a pull
@@ -365,6 +374,9 @@ class _FeedBodyState extends State<FeedBody> {
 
   @override
   void dispose() {
+    if (widget.scrollController case final scroll?) {
+      FeedPageController().detachRefresh(scroll, _refreshFromTab);
+    }
     _syncSub?.cancel();
     super.dispose();
   }
@@ -475,6 +487,7 @@ class _FeedBodyState extends State<FeedBody> {
     final list = Stack(
       children: [
         RefreshIndicator.adaptive(
+          key: _refresh,
           onRefresh: _onPullToRefresh,
           child: NotificationListener<ScrollNotification>(
             onNotification: _trackScroll,

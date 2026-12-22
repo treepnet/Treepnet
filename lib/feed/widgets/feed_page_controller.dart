@@ -23,6 +23,10 @@ class FeedPageController extends ChangeNotifier {
   ScrollController? _storiesScroll;
   int Function()? _currentTab;
   void Function(int tab)? _showTab;
+
+  /// Each posts list's refresh (its spinner shown, as for a pull), by its
+  /// scroll view.
+  final _refreshes = <ScrollController, VoidCallback>{};
   late BuildContext _context;
 
   void init({
@@ -49,6 +53,15 @@ class FeedPageController extends ChangeNotifier {
     _showTab = null;
   }
 
+  /// [refresh] refreshes the posts list scrolled by [controller], while it
+  /// is built.
+  void attachRefresh(ScrollController controller, VoidCallback refresh) =>
+      _refreshes[controller] = refresh;
+
+  void detachRefresh(ScrollController controller, VoidCallback refresh) {
+    if (_refreshes[controller] == refresh) _refreshes.remove(controller);
+  }
+
   /// The Stories grid's scroll view, while it is built.
   void attachStoriesScroll(ScrollController controller) =>
       _storiesScroll = controller;
@@ -63,6 +76,19 @@ class FeedPageController extends ChangeNotifier {
   void scrollToTop() {
     final onStories = (_currentTab?.call() ?? 0) == 1;
     _animateToTop(onStories ? _storiesScroll : _postsScroll);
+  }
+
+  /// The Feed tab tapped again: back to the top ([scrollToTop]); on Posts
+  /// with the first post already shown, the feed refreshed instead.
+  void tabTappedAgain() {
+    final posts = _postsScroll;
+    if ((_currentTab?.call() ?? 0) == 1 ||
+        posts == null ||
+        !posts.hasClients ||
+        posts.offset > 1) {
+      return scrollToTop();
+    }
+    _refreshes[posts]?.call();
   }
 
   /// After sharing a post: the Posts tab at its top, where the "Posting…"

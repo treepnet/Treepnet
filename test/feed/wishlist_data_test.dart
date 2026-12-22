@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:database_client/database_client.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -11,6 +13,19 @@ import 'package:shared/shared.dart' show Post;
 import '../helpers/powersync_test_db.dart';
 
 class _MockPowerSyncRepository extends Mock implements PowerSyncRepository {}
+
+class _MockPostgrest extends Mock implements PostgrestClient {}
+
+/// An RPC's answer, as PostgREST's builder (a Future) gives it.
+class _Answer<T> extends Fake implements PostgrestFilterBuilder<T> {
+  _Answer(this._value);
+
+  final T _value;
+
+  @override
+  Future<R> then<R>(FutureOr<R> Function(T) onValue, {Function? onError}) =>
+      Future<T>.value(_value).then(onValue, onError: onError);
+}
 
 const _me = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const _other = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -124,6 +139,92 @@ void main() {
       );
       final posts = await client.getArchivedPosts(offset: 0, limit: 10);
       expect(posts.single.location, 'Moscow, Russia');
+    });
+  });
+
+  // The globe's wishlist comes from the server: the posts on it are mostly
+  // other people's, not on the phone.
+  group('the wishlist globe', () {
+    late _MockPostgrest postgrest;
+    late List<Object?> asked;
+
+    /// Real time for the database's live query to answer (it waits a little
+    /// before each).
+    Future<void> settle() async {
+      for (var i = 0; i < 10; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+    }
+
+    setUp(() {
+      postgrest = _MockPostgrest();
+      asked = [];
+      when(repo.postgrest).thenReturn(postgrest);
+      when(
+        () => postgrest.rpc<List<dynamic>>(
+          'wishlist_globe',
+          params: any(named: 'params'),
+        ),
+      ).thenAnswer((call) {
+        asked.add((call.namedArguments[#params] as Map)['p_user']);
+        return _Answer<List<dynamic>>([
+          {
+            'regions': {'RU-MOS': 1},
+            'points': [
+              {
+                'post_id': 'p',
+                'user_id': _other,
+                'lat': 55.75,
+                'lng': 37.62,
+                'name': 'Red Square',
+                'region': 'RU-MOS',
+                'thumb': null,
+                'photos': 2,
+              },
+            ],
+          },
+        ]);
+      });
+    });
+
+    test("the user's own: asked again when their wishlist changes", () async {
+      final answers = <TravelMap>[];
+      final sub = client.wishlistGlobeOf(userId: _me).listen(answers.add);
+      addTearDown(sub.cancel);
+      await settle();
+      expect(asked, [_me]);
+      expect(answers.single.regions, {'RU-MOS': 1});
+      expect(answers.single.pins.single, (
+        postId: 'p',
+        lat: 55.75,
+        lng: 37.62,
+        name: 'Red Square',
+        thumb: null,
+        photos: 2,
+      ));
+
+      await client.wishlist(id: 'p');
+      await settle();
+      expect(asked, [_me, _me]);
+
+      // Something else changing asks nothing.
+      await serverCount(9);
+      await settle();
+      expect(asked, [_me, _me]);
+    });
+
+    test("someone else's: asked once", () async {
+      final answers = <TravelMap>[];
+      final sub = client.wishlistGlobeOf(userId: _other).listen(answers.add);
+      addTearDown(sub.cancel);
+      await settle();
+      expect(asked, [_other]);
+      expect(answers, hasLength(1));
+    });
+
+    test('not an id: nothing asked', () async {
+      expect(await client.wishlistGlobeOf(userId: 'nope').toList(), isEmpty);
+      expect(asked, isEmpty);
     });
   });
 

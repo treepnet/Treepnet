@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
 import 'package:app_ui/app_ui.dart';
@@ -40,6 +41,7 @@ class PostPinCard extends StatelessWidget {
     this.wishlist,
     this.showAuthor = false,
     this.onAuthorTap,
+    this.posts,
     super.key,
   });
 
@@ -81,6 +83,11 @@ class PostPinCard extends StatelessWidget {
   /// where the posts are anyone's); a tap on it is [onAuthorTap].
   final bool showAuthor;
   final VoidCallback? onAuthorTap;
+
+  /// The card holds several posts ([block] the one shown; a wishlist spot's,
+  /// see [PinCardPosts]): grown, their photos in place of its own; small,
+  /// the layers mark.
+  final Widget? posts;
 
   /// Behind the buttons: the grey of the feed switch's pill.
   static const Color footerColor = AppColors.inputSpace;
@@ -182,6 +189,7 @@ class PostPinCard extends StatelessWidget {
     final video = block.firstMedia is VideoMedia;
     // Several photos: all of them, grown (a video first keeps its player).
     final several = block.media.length > 1 && !video;
+    final posts = this.posts;
     return DecoratedBox(
       position: DecorationPosition.foreground,
       decoration: BoxDecoration(
@@ -216,7 +224,9 @@ class PostPinCard extends StatelessWidget {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      if (big && several)
+                      if (big && posts != null)
+                        posts
+                      else if (big && several)
                         _Photos(
                           block: block,
                           smallDecodeWidth: _smallDecodeWidth,
@@ -239,7 +249,7 @@ class PostPinCard extends StatelessWidget {
                           url: block.firstMediaThumbUrl ?? '',
                           blurHash: block.firstMedia?.blurHash,
                         ),
-                      if (!big && several)
+                      if (!big && (several || posts != null))
                         Positioned(
                           top: photoOnly ? 3 : 6,
                           right: photoOnly ? 3 : 6,
@@ -251,7 +261,7 @@ class PostPinCard extends StatelessWidget {
                             shadows: const [Shadow(blurRadius: 2)],
                           ),
                         ),
-                      if (big && video && playVideo)
+                      if (big && video && playVideo && posts == null)
                         InlineVideo(
                           videoSettings: VideoSettings.build(
                             // Its own: the grid's reels have none, and one
@@ -278,8 +288,12 @@ class PostPinCard extends StatelessWidget {
                             ),
                           ),
                         ),
+                      // Only drawn: a swipe over it is the photos' (it
+                      // stands in the middle of them).
                       if (heart case final heart?)
-                        LikeAnimatedIcon(controller: heart),
+                        IgnorePointer(
+                          child: LikeAnimatedIcon(controller: heart),
+                        ),
                     ],
                   ),
                 ),
@@ -447,6 +461,157 @@ class _PhotosState extends State<_Photos> {
                   valueListenable: _page,
                   builder: (context, page, _) =>
                       _Dots(count: count, active: page),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A grown card's photos when it holds several posts (a wishlist spot's):
+/// each post's photos in turn, swiped one by one as a post's own are
+/// ([PostPinCard]'s), dots over the bottom for which; [onPost] is told
+/// whose photo shows (the card's buttons are that post's). A video shows its
+/// first frame (no player here); a post that starts with one shows only it,
+/// as its own card would. The first as the card had it (the grow
+/// unchanged). Made as the card grows, gone as it shrinks.
+class PinCardPosts extends StatefulWidget {
+  const PinCardPosts({
+    required this.blocks,
+    required this.onPost,
+    this.dots = 1,
+    super.key,
+  });
+
+  /// The posts, the first shown first. A post's photos come in with it.
+  final List<PostBlock> blocks;
+
+  /// Whose photo shows now, by its place in [blocks].
+  final ValueChanged<int> onPost;
+
+  /// How far in the dots are (with the card's growing).
+  final double dots;
+
+  /// How wide the small photo (Trends', on the pin) is decoded.
+  static const int _smallDecodeWidth = 240;
+
+  @override
+  State<PinCardPosts> createState() => _PinCardPostsState();
+}
+
+class _PinCardPostsState extends State<PinCardPosts> {
+  final _controller = PageController();
+
+  /// Every photo, as (post, photo of it).
+  late List<(int, int)> _pages = _pagesOf(widget.blocks);
+
+  /// The one shown.
+  final _shown = ValueNotifier<(int, int)>((0, 0));
+
+  static List<(int, int)> _pagesOf(List<PostBlock> blocks) => [
+    for (var i = 0; i < blocks.length; i++)
+      for (
+        var m = 0;
+        m <
+            (blocks[i].firstMedia is VideoMedia
+                ? 1
+                : math.max(1, blocks[i].media.length));
+        m++
+      )
+        (i, m),
+  ];
+
+  @override
+  void didUpdateWidget(covariant PinCardPosts oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _pages = _pagesOf(widget.blocks);
+    // A post coming in (its photos) moves the ones after it: the one shown
+    // stays shown (moved to after this frame, not while it is built).
+    var at = _pages.indexOf(_shown.value);
+    if (at < 0) at = _pages.indexWhere((page) => page.$1 == _shown.value.$1);
+    if (at < 0) at = 0;
+    final page = at;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_controller.hasClients) return;
+      if (_controller.page?.round() != page) _controller.jumpToPage(page);
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _shown.dispose();
+    super.dispose();
+  }
+
+  void _onPage(int index) {
+    if (index < 0 || index >= _pages.length) return;
+    final page = _pages[index];
+    final post = _shown.value.$1;
+    _shown.value = page;
+    if (page.$1 != post) widget.onPost(page.$1);
+  }
+
+  Widget _photo((int, int) page) {
+    final (post, index) = page;
+    final block = widget.blocks[post];
+    if (index == 0) {
+      // The full photo (a video's first frame), over the small one while
+      // it comes.
+      return BlurHashImageThumbnail(
+        id: block.id,
+        decodeWidth: 1080,
+        url: block.firstMediaUrl ?? '',
+        previewUrl: block.firstMediaThumbUrl,
+        previewAlsoAt: PinCardPosts._smallDecodeWidth,
+        blurHash: block.firstMedia?.blurHash,
+      );
+    }
+    final media = block.media[index];
+    final url = media is VideoMedia ? media.firstFrameUrl : media.url;
+    final thumb = media is ImageMedia ? media.thumbUrl : null;
+    return BlurHashImageThumbnail(
+      id: media.id,
+      decodeWidth: 1080,
+      url: url,
+      previewUrl: thumb == null || thumb.isEmpty ? null : thumb,
+      blurHash: media.blurHash,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        PageView.builder(
+          key: const ValueKey('pinCardPosts'),
+          controller: _controller,
+          itemCount: _pages.length,
+          onPageChanged: _onPage,
+          itemBuilder: (context, index) => _photo(_pages[index]),
+        ),
+        Positioned(
+          left: AppSpacing.sm,
+          right: AppSpacing.sm,
+          bottom: AppSpacing.sm,
+          child: IgnorePointer(
+            child: Opacity(
+              opacity: widget.dots,
+              child: Center(
+                // Many: smaller, never wider than the card.
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: ValueListenableBuilder<(int, int)>(
+                    valueListenable: _shown,
+                    builder: (context, shown, _) => _Dots(
+                      count: _pages.length,
+                      active: math.max(0, _pages.indexOf(shown)),
+                    ),
+                  ),
                 ),
               ),
             ),

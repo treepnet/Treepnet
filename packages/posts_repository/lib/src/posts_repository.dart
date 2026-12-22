@@ -132,6 +132,10 @@ class PostsRepository implements PostsBaseRepository {
   }) => _databaseClient.travelMapOf(userId: userId, fresh: fresh);
 
   @override
+  Stream<TravelMap> wishlistGlobeOf({required String userId}) =>
+      _databaseClient.wishlistGlobeOf(userId: userId);
+
+  @override
   Future<TrendsGlobe> trendsGlobe() => _databaseClient.trendsGlobe();
 
   /// Replaces the user's marked regions.
