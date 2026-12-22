@@ -14,6 +14,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 enum AppFeature {
   /// Saving posts (the bookmark on every post) and the saved posts list.
   savedPosts,
+
+  /// Saving profiles (Save in a profile's menu) and the saved profiles list.
+  /// With [savedPosts] also off, Settings has no Saved.
+  savedProfiles,
 }
 
 /// Which [AppFeature]s are off: on until the server says otherwise, then as

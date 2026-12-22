@@ -16,6 +16,9 @@ import 'package:treepnet/feed/new_feed/post_pin_card.dart';
 import 'package:treepnet/feed/post/bloc/post_bloc.dart';
 import 'package:treepnet/l10n/l10n.dart';
 import 'package:treepnet/settings/view/saved_posts_page.dart';
+import 'package:treepnet/settings/view/settings_page.dart';
+import 'package:treepnet/user_profile/bloc/user_profile_bloc.dart';
+import 'package:treepnet/user_profile/view/user_profile_page.dart';
 import 'package:user_repository/user_repository.dart';
 
 class _MockAppBloc extends MockBloc<AppEvent, AppState> implements AppBloc {}
@@ -23,6 +26,11 @@ class _MockAppBloc extends MockBloc<AppEvent, AppState> implements AppBloc {}
 class _MockPosts extends Mock implements PostsRepository {}
 
 class _MockUsers extends Mock implements UserRepository {}
+
+class _MockProfile extends MockBloc<UserProfileEvent, UserProfileState>
+    implements UserProfileBloc {}
+
+const _l10n = AppLocalizations.localizationsDelegates;
 
 /// Parts of the app the server can switch off (version.json's `features`):
 /// on until it says otherwise, then as it last said; gone from the screens
@@ -197,7 +205,7 @@ void main() {
               RepositoryProvider<UserRepository>.value(value: users),
             ],
             child: const MaterialApp(
-              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              localizationsDelegates: _l10n,
               supportedLocales: AppLocalizations.supportedLocales,
               locale: Locale('en'),
               home: SavedPostsPage(),
@@ -217,6 +225,151 @@ void main() {
         ),
       );
       verifyNever(posts.savedPostIds);
+    });
+  });
+
+  group('saved profiles off', () {
+    Future<void> pumpMenu(WidgetTester tester, _MockUsers users) async {
+      final app = _MockAppBloc();
+      final profile = _MockProfile();
+      whenListen(
+        app,
+        const Stream<AppState>.empty(),
+        initialState: const AppState.authenticated(User(id: 'me')),
+      );
+      whenListen(
+        profile,
+        const Stream<UserProfileState>.empty(),
+        initialState: const UserProfileState.initial(),
+      );
+      when(() => profile.userId).thenReturn('them');
+      when(
+        () => users.isProfileSaved(userId: 'me', profileId: 'them'),
+      ).thenAnswer((_) => Stream.value(false));
+      when(
+        () => users.isBlocked(userId: 'me', otherUserId: 'them'),
+      ).thenAnswer((_) => Stream.value(false));
+      await tester.pumpWidget(
+        MultiBlocProvider(
+          providers: [
+            BlocProvider<AppBloc>.value(value: app),
+            BlocProvider<UserProfileBloc>.value(value: profile),
+          ],
+          child: RepositoryProvider<UserRepository>.value(
+            value: users,
+            child: const MaterialApp(
+              localizationsDelegates: _l10n,
+              supportedLocales: AppLocalizations.supportedLocales,
+              locale: Locale('en'),
+              home: Scaffold(body: Center(child: UserProfileActions())),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byType(UserProfileActions));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets("a profile's menu: no Save, and whether it is saved is "
+        'not read', (tester) async {
+      final users = _MockUsers();
+      await pumpMenu(tester, users);
+      final l10n = tester.element(find.byType(UserProfileActions)).l10n;
+      expect(find.text(l10n.saveText), findsOneWidget);
+      expect(find.text(l10n.blockText), findsOneWidget);
+      Navigator.of(tester.element(find.text(l10n.blockText))).pop();
+      await tester.pumpAndSettle();
+
+      AppFeatures.off.value = {AppFeature.savedProfiles};
+      clearInteractions(users);
+      await pumpMenu(tester, users);
+      expect(find.text(l10n.saveText), findsNothing);
+      expect(find.text(l10n.blockText), findsOneWidget);
+      verifyNever(
+        () => users.isProfileSaved(
+          userId: any(named: 'userId'),
+          profileId: any(named: 'profileId'),
+        ),
+      );
+    });
+
+    testWidgets('Settings → Saved: the saved posts alone; no saved profile '
+        'is read', (tester) async {
+      AppFeatures.off.value = {AppFeature.savedProfiles};
+      final app = _MockAppBloc();
+      final posts = _MockPosts();
+      final users = _MockUsers();
+      whenListen(
+        app,
+        const Stream<AppState>.empty(),
+        initialState: const AppState.authenticated(User(id: 'me')),
+      );
+      when(
+        () => posts.getSavedPosts(
+          offset: any(named: 'offset'),
+          limit: any(named: 'limit'),
+        ),
+      ).thenAnswer((_) async => const []);
+      when(posts.savedPostIds).thenAnswer((_) => const Stream.empty());
+      await tester.pumpWidget(
+        BlocProvider<AppBloc>.value(
+          value: app,
+          child: MultiRepositoryProvider(
+            providers: [
+              RepositoryProvider<PostsRepository>.value(value: posts),
+              RepositoryProvider<UserRepository>.value(value: users),
+            ],
+            child: const MaterialApp(
+              localizationsDelegates: _l10n,
+              supportedLocales: AppLocalizations.supportedLocales,
+              locale: Locale('en'),
+              home: SavedPostsPage(),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.byType(TabBar), findsNothing);
+      verify(
+        () => posts.getSavedPosts(
+          offset: any(named: 'offset'),
+          limit: any(named: 'limit'),
+        ),
+      ).called(1);
+      verifyNever(() => users.savedProfilesOf(userId: any(named: 'userId')));
+    });
+
+    testWidgets('Settings: Saved while either is on, gone with both off', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        AppFeaturesScope(
+          child: const MaterialApp(
+            localizationsDelegates: _l10n,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: Locale('en'),
+            home: SettingsPage(),
+          ),
+        ),
+      );
+      final l10n = tester.element(find.byType(SettingsPage)).l10n;
+      final saved = find.text(l10n.savedText);
+      expect(saved, findsOneWidget);
+
+      for (final off in [
+        {AppFeature.savedPosts},
+        {AppFeature.savedProfiles},
+      ]) {
+        AppFeatures.off.value = off;
+        await tester.pump();
+        expect(saved, findsOneWidget, reason: '$off');
+      }
+
+      AppFeatures.off.value = {AppFeature.savedPosts, AppFeature.savedProfiles};
+      await tester.pump();
+      expect(saved, findsNothing);
+      // The rest of Settings stays.
+      expect(find.text(l10n.archiveText), findsOneWidget);
     });
   });
 }

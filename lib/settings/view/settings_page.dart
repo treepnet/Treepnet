@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:treepnet/app/app.dart';
+import 'package:treepnet/app/features/app_features.dart';
 import 'package:treepnet/app/bloc/session_teardown.dart';
 import 'package:treepnet/app/services/media_upload_queue.dart';
 import 'package:treepnet/auth/auth_error_text.dart';
@@ -228,16 +229,24 @@ class SettingsPage extends StatelessWidget {
                   child: ListView(
                     padding: const EdgeInsets.only(top: AppSpacing.md),
                     children: [
-                      TreepNetGlassListTile(
-                        icon: Icons.bookmark_border_rounded,
-                        label: context.l10n.savedText,
-                        onTap: () => Navigator.of(context).push<void>(
-                          MaterialPageRoute(
-                            builder: (_) => const SavedPostsPage(),
+                      // Gone when saving posts and profiles are both
+                      // switched off (AppFeatures).
+                      if (AppFeatures.isOnIn(context, AppFeature.savedPosts) ||
+                          AppFeatures.isOnIn(
+                            context,
+                            AppFeature.savedProfiles,
+                          )) ...[
+                        TreepNetGlassListTile(
+                          icon: Icons.bookmark_border_rounded,
+                          label: context.l10n.savedText,
+                          onTap: () => Navigator.of(context).push<void>(
+                            MaterialPageRoute(
+                              builder: (_) => const SavedPostsPage(),
+                            ),
                           ),
                         ),
-                      ),
-                      const Gap.v(AppSpacing.md),
+                        const Gap.v(AppSpacing.md),
+                      ],
                       TreepNetGlassListTile(
                         icon: Icons.history_rounded,
                         // Stories only — posts are never archived.

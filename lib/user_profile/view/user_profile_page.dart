@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:treepnet/app/app.dart';
+import 'package:treepnet/app/features/app_features.dart';
 import 'package:treepnet/feed/feed.dart' show FeedBloc, FeedRefreshRequested;
 import 'package:treepnet/feed/post/post.dart';
 import 'package:treepnet/l10n/l10n.dart';
@@ -750,9 +751,13 @@ class UserProfileActions extends StatelessWidget {
       }
     }
 
-    final isSaved = await userRepo
-        .isProfileSaved(userId: currentUserId, profileId: profileId)
-        .first;
+    // Saving profiles switched off (AppFeatures): no Save, nothing read.
+    final saving = AppFeatures.isOn(AppFeature.savedProfiles);
+    final isSaved =
+        saving &&
+        await userRepo
+            .isProfileSaved(userId: currentUserId, profileId: profileId)
+            .first;
     final isBlockedByMe = await userRepo
         .isBlocked(userId: currentUserId, otherUserId: profileId)
         .first;
@@ -775,32 +780,33 @@ class UserProfileActions extends StatelessWidget {
             },
           ),
         // Saved profiles land under Settings → Saved → Profile.
-        ModalOption(
-          name: isSaved ? context.l10n.unsaveText : context.l10n.saveText,
-          iconData: isSaved ? Icons.bookmark : Icons.bookmark_border,
-          onTap: () async {
-            final done = await applied(
-              () => isSaved
-                  ? userRepo.unsaveProfile(
-                      userId: currentUserId,
-                      profileId: profileId,
-                    )
-                  : userRepo.saveProfile(
-                      userId: currentUserId,
-                      profileId: profileId,
-                    ),
-            );
-            if (!done) return;
-            openSnackbar(
-              SnackbarMessage.success(
-                title: isSaved
-                    ? context.l10n.removedFromSavedText
-                    : context.l10n.savedText,
-              ),
-              clearIfQueue: true,
-            );
-          },
-        ),
+        if (saving)
+          ModalOption(
+            name: isSaved ? context.l10n.unsaveText : context.l10n.saveText,
+            iconData: isSaved ? Icons.bookmark : Icons.bookmark_border,
+            onTap: () async {
+              final done = await applied(
+                () => isSaved
+                    ? userRepo.unsaveProfile(
+                        userId: currentUserId,
+                        profileId: profileId,
+                      )
+                    : userRepo.saveProfile(
+                        userId: currentUserId,
+                        profileId: profileId,
+                      ),
+              );
+              if (!done) return;
+              openSnackbar(
+                SnackbarMessage.success(
+                  title: isSaved
+                      ? context.l10n.removedFromSavedText
+                      : context.l10n.savedText,
+                ),
+                clearIfQueue: true,
+              );
+            },
+          ),
         if (isBlockedByMe)
           ModalOption(
             name: context.l10n.unblockText,

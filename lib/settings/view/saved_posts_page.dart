@@ -55,6 +55,9 @@ class _SavedPostsPageState extends State<SavedPostsPage> {
   /// the page is the saved profiles alone, and no saved post is read.
   final _withPosts = AppFeatures.isOn(AppFeature.savedPosts);
 
+  /// The same for saving profiles: off, the saved posts alone.
+  final _withProfiles = AppFeatures.isOn(AppFeature.savedProfiles);
+
   @override
   void initState() {
     super.initState();
@@ -77,6 +80,7 @@ class _SavedPostsPageState extends State<SavedPostsPage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (!_withProfiles) return;
     _profilesSub ??= context
         .read<UserRepository>()
         .savedProfilesOf(userId: context.read<AppBloc>().state.user.id)
@@ -95,9 +99,10 @@ class _SavedPostsPageState extends State<SavedPostsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final withPosts = _withPosts;
+    // Both, as tabs; or the one that is on.
+    final tabs = _withPosts && _withProfiles;
     return DefaultTabController(
-      length: withPosts ? 2 : 1,
+      length: tabs ? 2 : 1,
       child: TreepNetAmbientBackground(
         child: AppScaffold(
           backgroundColor: Colors.transparent,
@@ -120,7 +125,7 @@ class _SavedPostsPageState extends State<SavedPostsPage> {
                 color: context.colorScheme.onSurface,
               ),
             ),
-            bottom: withPosts
+            bottom: tabs
                 ? TabBar(
                     tabs: [
                       Tab(text: context.l10n.postsText),
@@ -129,13 +134,15 @@ class _SavedPostsPageState extends State<SavedPostsPage> {
                   )
                 : null,
           ),
-          body: withPosts
+          body: tabs
               ? TabBarView(
                   children: [
                     _postsTab(context),
                     _profilesTab(context),
                   ],
                 )
+              : _withPosts
+              ? _postsTab(context)
               : _profilesTab(context),
         ),
       ),
