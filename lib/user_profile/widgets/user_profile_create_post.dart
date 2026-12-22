@@ -10,6 +10,7 @@ import 'package:instagram_blocks_ui/instagram_blocks_ui.dart';
 import 'package:shared/shared.dart';
 import 'package:treepnet/app/view/text_limit.dart';
 import 'package:treepnet/app/app.dart';
+import 'package:treepnet/app/features/app_features.dart';
 import 'package:treepnet/feed/feed.dart';
 import 'package:treepnet/l10n/l10n.dart';
 import 'package:treepnet/home/home.dart';
@@ -66,8 +67,10 @@ class UserProfileCreatePost extends StatelessWidget {
           wantKeepAlive: wantKeepAlive,
           // The Post/Story bar floats over the grid's bottom (its 52 plus
           // the gap under it): the oldest row needs that much room to be
-          // picked.
-          gridBottomPadding: 52 + AppSpacing.md,
+          // picked. No bar while stories are switched off: posts only.
+          gridBottomPadding: AppFeatures.isOn(AppFeature.stories)
+              ? 52 + AppSpacing.md
+              : 0,
           onMediaPicked: (details) => context.pushNamed(
             AppRoutes.publishPost.name,
             extra: CreatePostProps(details: details, pickVideo: pickVideo),
@@ -106,7 +109,7 @@ class _CreateSurfaceState extends State<_CreateSurface> {
             if (_onCamera != onCamera) setState(() => _onCamera = onCamera);
           }),
         ),
-        if (!_onCamera)
+        if (!_onCamera && AppFeatures.isOnIn(context, AppFeature.stories))
           const Positioned(
             left: 0,
             right: 0,

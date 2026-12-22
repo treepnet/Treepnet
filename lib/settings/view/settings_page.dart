@@ -247,17 +247,20 @@ class SettingsPage extends StatelessWidget {
                         ),
                         const Gap.v(AppSpacing.md),
                       ],
-                      TreepNetGlassListTile(
-                        icon: Icons.history_rounded,
-                        // Stories only — posts are never archived.
-                        label: context.l10n.archiveText,
-                        onTap: () => Navigator.of(context).push<void>(
-                          MaterialPageRoute(
-                            builder: (_) => const StoryArchivePage(),
+                      // Stories only — posts are never archived; gone while
+                      // stories are switched off.
+                      if (AppFeatures.isOnIn(context, AppFeature.stories)) ...[
+                        TreepNetGlassListTile(
+                          icon: Icons.history_rounded,
+                          label: context.l10n.archiveText,
+                          onTap: () => Navigator.of(context).push<void>(
+                            MaterialPageRoute(
+                              builder: (_) => const StoryArchivePage(),
+                            ),
                           ),
                         ),
-                      ),
-                      const Gap.v(AppSpacing.md),
+                        const Gap.v(AppSpacing.md),
+                      ],
                       TreepNetGlassListTile(
                         icon: Icons.person_add_alt_1_outlined,
                         label: context.l10n.inviteFriendsText,

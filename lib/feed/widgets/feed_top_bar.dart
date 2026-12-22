@@ -20,6 +20,7 @@ class FeedTopBar extends StatelessWidget {
   const FeedTopBar({
     required this.currentTab,
     required this.onTabChanged,
+    this.showStories = true,
     this.feedMode = FeedMode.classic,
     this.onFeedModeChanged,
     super.key,
@@ -29,6 +30,10 @@ class FeedTopBar extends StatelessWidget {
   final int currentTab;
 
   final ValueSetter<int> onTabChanged;
+
+  /// Whether the Stories tab is there (not while stories are switched off:
+  /// Posts alone).
+  final bool showStories;
 
   /// The feed the Posts tab shows, and where a pick on the switch goes.
   final FeedMode feedMode;
@@ -80,12 +85,14 @@ class FeedTopBar extends StatelessWidget {
                         isActive: currentTab == 0,
                         onTap: () => onTabChanged(0),
                       ),
-                      const Gap.h(AppSpacing.xlg),
-                      TopBarTab(
-                        label: context.l10n.storiesText,
-                        isActive: currentTab == 1,
-                        onTap: () => onTabChanged(1),
-                      ),
+                      if (showStories) ...[
+                        const Gap.h(AppSpacing.xlg),
+                        TopBarTab(
+                          label: context.l10n.storiesText,
+                          isActive: currentTab == 1,
+                          onTap: () => onTabChanged(1),
+                        ),
+                      ],
                     ],
                   ),
                 ),

@@ -23,10 +23,10 @@ class UserRepository implements UserBaseRepository {
   /// Close it when the screen goes.
   SyncScope profileScope(String userId) => _databaseClient.profileScope(userId);
 
-  /// A chat thread's header: [userId]'s card and stories (see
+  /// A chat thread's header: [userId]'s card and stories, [withStories] (see
   /// `DatabaseClient.chatPeerScope`).
-  SyncScope chatPeerScope(String userId) =>
-      _databaseClient.chatPeerScope(userId);
+  SyncScope chatPeerScope(String userId, {bool withStories = true}) =>
+      _databaseClient.chatPeerScope(userId, withStories: withStories);
 
   /// Forgets what server lists said about posts (signing out).
   void forgetServerSnapshots() => _databaseClient.forgetServerSnapshots();

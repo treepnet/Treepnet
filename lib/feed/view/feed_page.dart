@@ -125,6 +125,16 @@ class _FeedViewState extends State<FeedView> {
     FeedPageController().usePostsScroll(_shownScroll);
   }
 
+  void _onFeaturesChanged() {
+    _onModeChanged();
+    // Stories switched off on their tab: back to Posts (the tab goes).
+    if (!mounted || _tab == 0 || AppFeatures.isOn(AppFeature.stories)) return;
+    setState(() => _tab = 0);
+    _globeOnScreen.value = _mode == FeedMode.globe;
+    _videoGate?.tabChanged(0);
+    if (_tabController.hasClients) _tabController.jumpToPage(0);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -134,7 +144,7 @@ class _FeedViewState extends State<FeedView> {
         ..modeChanged(classic: _mode == FeedMode.classic);
     }
     FeedModeStore.mode.addListener(_onModeChanged);
-    AppFeatures.off.addListener(_onModeChanged);
+    AppFeatures.off.addListener(_onFeaturesChanged);
     unawaited(FeedModeStore.load());
     context.read<FeedBloc>().add(const FeedPageRequested(page: 0));
     unawaited(_refetchWhenFirstSyncLands());
@@ -148,6 +158,7 @@ class _FeedViewState extends State<FeedView> {
       currentTab: () => _tab,
       showTab: (tab) {
         if (tab == _tab || !_tabController.hasClients) return;
+        if (tab == 1 && !AppFeatures.isOn(AppFeature.stories)) return;
         _tabController.animateToPage(
           tab,
           duration: const Duration(milliseconds: 260),
@@ -197,7 +208,7 @@ class _FeedViewState extends State<FeedView> {
   void dispose() {
     _syncSub?.cancel();
     FeedModeStore.mode.removeListener(_onModeChanged);
-    AppFeatures.off.removeListener(_onModeChanged);
+    AppFeatures.off.removeListener(_onFeaturesChanged);
     _videoGate?.dispose();
     FeedPageController()
       ..detach(_nestedScrollController)
@@ -213,12 +224,15 @@ class _FeedViewState extends State<FeedView> {
   Widget build(BuildContext context) {
     // No switch between the feeds while the usual one is switched off.
     final classic = AppFeatures.isOnIn(context, AppFeature.classicFeed);
+    // No Stories tab while stories are switched off.
+    final stories = AppFeatures.isOnIn(context, AppFeature.stories);
     return AppScaffold(
       releaseFocus: true,
       body: Column(
         children: [
           FeedTopBar(
             currentTab: _tab,
+            showStories: stories,
             feedMode: _mode,
             onFeedModeChanged: classic
                 ? (mode) => unawaited(FeedModeStore.set(mode))
@@ -270,7 +284,7 @@ class _FeedViewState extends State<FeedView> {
                     ],
                   ),
                 ),
-                const FeedKeepAliveTab(child: StoriesGridView()),
+                if (stories) const FeedKeepAliveTab(child: StoriesGridView()),
               ],
             ),
           ),
@@ -421,7 +435,12 @@ class _FeedBodyState extends State<FeedBody> {
       _newestId = null;
     });
     final feed = context.read<FeedBloc>()..add(const FeedRefreshRequested());
-    context.read<StoriesBloc>().add(const StoriesFetchUserFollowingsStories());
+    // (Read, the stories' bloc starts their live feed: not while off.)
+    if (AppFeatures.isOn(AppFeature.stories)) {
+      context.read<StoriesBloc>().add(
+        const StoriesFetchUserFollowingsStories(),
+      );
+    }
     // The spinner stays until the new page is in. It used to wait a fixed
     // second first, then close before anything had loaded.
     await feed.stream

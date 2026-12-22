@@ -225,6 +225,34 @@ void main() {
     expect(find.byType(FeedModeSwitch), findsOneWidget);
   });
 
+  testWidgets('stories switched off: no Stories tab, nor its page', (
+    tester,
+  ) async {
+    AppFeatures.off.value = {AppFeature.stories};
+    await pump(tester);
+    final l10n = tester.element(find.byType(FeedView)).l10n;
+    expect(find.text(l10n.storiesText), findsNothing);
+    expect(find.text(l10n.postsText), findsOneWidget);
+    final pages = tester.widget<PageView>(find.byType(PageView).first);
+    expect(
+      (pages.childrenDelegate as SliverChildListDelegate).children,
+      hasLength(1),
+    );
+    await settle(tester);
+  });
+
+  testWidgets('stories on: both tabs', (tester) async {
+    await pump(tester);
+    final l10n = tester.element(find.byType(FeedView)).l10n;
+    expect(find.text(l10n.storiesText), findsOneWidget);
+    final pages = tester.widget<PageView>(find.byType(PageView).first);
+    expect(
+      (pages.childrenDelegate as SliverChildListDelegate).children,
+      hasLength(2),
+    );
+    await settle(tester);
+  });
+
   test('the feed picked before, read at start-up', () async {
     SharedPreferences.setMockInitialValues({'treepnet_feed_mode': 'globe'});
     FeedModeStore.restore(await SharedPreferences.getInstance());

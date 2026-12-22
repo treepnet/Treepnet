@@ -65,4 +65,14 @@ class TravelMap {
 
   static final _points =
       Expando<List<({double lat, double lng, String? name})>>();
+
+  /// [points] without the story pins' (stories switched off in the app).
+  List<({double lat, double lng, String? name})> get postPoints =>
+      _postPoints[this] ??= List.unmodifiable([
+        for (final pin in pins)
+          if (pin.postId != null) (lat: pin.lat, lng: pin.lng, name: pin.name),
+      ]);
+
+  static final _postPoints =
+      Expando<List<({double lat, double lng, String? name})>>();
 }

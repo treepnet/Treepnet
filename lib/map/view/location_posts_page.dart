@@ -11,6 +11,7 @@ import 'package:posts_repository/posts_repository.dart';
 import 'package:shared/shared.dart';
 import 'package:stories_repository/stories_repository.dart';
 import 'package:treepnet/app/app.dart';
+import 'package:treepnet/app/features/app_features.dart';
 import 'package:treepnet/feed/post/post.dart';
 import 'package:treepnet/l10n/l10n.dart';
 import 'package:treepnet/map/geo_regions.dart';
@@ -153,11 +154,13 @@ class LocationPostsPage extends StatelessWidget {
     // Only the owner of the map may add to it.
     final isOwner =
         context.select((AppBloc bloc) => bloc.state.user.id) == userId;
+    // Stories switched off: the posts here alone, no tabs.
+    final stories = AppFeatures.isOnIn(context, AppFeature.stories);
 
     return ProfileSyncScope(
       userId: userId,
       child: DefaultTabController(
-        length: 2,
+        length: stories ? 2 : 1,
         child: Builder(
           builder: (context) => TreepNetAmbientBackground(
             child: AppScaffold(
@@ -216,16 +219,18 @@ class LocationPostsPage extends StatelessWidget {
                       },
                     ),
                 ],
-                bottom: TabBar(
-                  indicatorSize: TabBarIndicatorSize.tab,
-                  indicatorWeight: 1,
-                  labelColor: AppColors.white,
-                  unselectedLabelColor: AppColors.textSecondary,
-                  tabs: [
-                    Tab(text: context.l10n.locationTabPosts),
-                    Tab(text: context.l10n.locationTabStories),
-                  ],
-                ),
+                bottom: stories
+                    ? TabBar(
+                        indicatorSize: TabBarIndicatorSize.tab,
+                        indicatorWeight: 1,
+                        labelColor: AppColors.white,
+                        unselectedLabelColor: AppColors.textSecondary,
+                        tabs: [
+                          Tab(text: context.l10n.locationTabPosts),
+                          Tab(text: context.l10n.locationTabStories),
+                        ],
+                      )
+                    : null,
               ),
               body: SafeArea(
                 top: false,
@@ -249,13 +254,14 @@ class LocationPostsPage extends StatelessWidget {
                             )
                           : null,
                     ),
-                    _StoriesTab(
-                      userId: userId,
-                      regionIso: regionIso,
-                      lat: lat,
-                      lng: lng,
-                      canEdit: isOwner,
-                    ),
+                    if (stories)
+                      _StoriesTab(
+                        userId: userId,
+                        regionIso: regionIso,
+                        lat: lat,
+                        lng: lng,
+                        canEdit: isOwner,
+                      ),
                   ],
                 ),
               ),
@@ -350,6 +356,11 @@ class _PostsTabState extends State<_PostsTab> with _Arrival {
   Future<void> _leaveIfTrulyEmpty() async {
     if (_leaving) return;
     _leaving = true;
+    // Stories switched off: none to keep the page open for (nor asked).
+    if (!AppFeatures.isOn(AppFeature.stories)) {
+      unawaited(Navigator.of(context).maybePop());
+      return;
+    }
     try {
       final stories = await context
           .read<StoriesRepository>()

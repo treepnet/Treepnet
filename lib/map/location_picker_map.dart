@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:app_ui/app_ui.dart';
 import 'package:treepnet/app/app.dart';
+import 'package:treepnet/app/features/app_features.dart';
 import 'package:treepnet/app/view/text_limit.dart';
 import 'package:treepnet/l10n/l10n.dart';
 import 'package:posts_repository/posts_repository.dart';
@@ -93,9 +94,15 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
     final userId = context.read<AppBloc>().state.user.id;
     if (userId.isEmpty) return;
     final posts = context.read<PostsRepository>();
-    final regions = await posts.visitedRegionCountsOf(userId: userId).first;
+    // No story pins, nor their regions, while stories are switched off.
+    final stories = AppFeatures.isOn(AppFeature.stories);
+    final regions = await posts
+        .visitedRegionCountsOf(userId: userId, withStories: stories)
+        .first;
     final postPoints = await posts.visitedPointsOf(userId: userId).first;
-    final storyPoints = await posts.storyPointsOf(userId: userId).first;
+    final storyPoints = stories
+        ? await posts.storyPointsOf(userId: userId).first
+        : const <({double lat, double lng, String? name})>[];
     await GeoRegions.instance.load();
     if (!mounted) return;
     // Show BOTH post locations and story-only locations (a place pinned with

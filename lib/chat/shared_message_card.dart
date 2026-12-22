@@ -7,6 +7,7 @@ import 'package:instagram_blocks_ui/instagram_blocks_ui.dart';
 import 'package:posts_repository/posts_repository.dart';
 import 'package:shared/shared.dart';
 import 'package:stories_repository/stories_repository.dart';
+import 'package:treepnet/app/features/app_features.dart';
 import 'package:treepnet/app/routes/app_routes.dart';
 import 'package:treepnet/chat/chat_share_ref.dart';
 import 'package:treepnet/l10n/l10n.dart';
@@ -170,7 +171,10 @@ class _SharedStoryCardState extends State<_SharedStoryCard> {
   @override
   void initState() {
     super.initState();
-    _future = context.read<StoriesRepository>().getStoryBy(id: widget.storyId);
+    // Stories switched off: "unavailable", nothing to open (nor fetched).
+    _future = AppFeatures.isOn(AppFeature.stories)
+        ? context.read<StoriesRepository>().getStoryBy(id: widget.storyId)
+        : Future<Story?>.value();
   }
 
   void _open(Story story) => context.pushNamed(

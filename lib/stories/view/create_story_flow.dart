@@ -7,6 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared/shared.dart';
 import 'package:treepnet/app/app.dart';
+import 'package:treepnet/app/features/app_features.dart';
 import 'package:treepnet/stories/bloc/create_stories_bloc.dart';
 import 'package:treepnet/stories/view/story_camera_page.dart';
 import 'package:user_repository/user_repository.dart';
@@ -30,6 +31,8 @@ class CreateStoryProps {
 /// Camera first, editor second: tapping "add a story" should show a viewfinder,
 /// not an empty canvas.
 Future<void> startStoryCreation(BuildContext context, User author) async {
+  // Not while stories are switched off (AppFeatures).
+  if (!AppFeatures.isOn(AppFeature.stories)) return;
   // Loops so that discarding in the editor returns to the viewfinder rather
   // than dumping the user back where they started.
   while (true) {

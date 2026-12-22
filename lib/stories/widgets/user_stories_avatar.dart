@@ -2,6 +2,7 @@ import 'package:app_ui/app_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:treepnet/app/app.dart';
+import 'package:treepnet/app/features/app_features.dart';
 import 'package:treepnet/stories/stories.dart';
 import 'package:go_router/go_router.dart';
 import 'package:instagram_blocks_ui/instagram_blocks_ui.dart';
@@ -57,6 +58,36 @@ class UserStoriesAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Stories switched off: the photo alone, no ring, and none of the
+    // stories watched (no bloc); a tap does what it does with no story.
+    if (!AppFeatures.isOnIn(context, AppFeature.stories)) {
+      return UserProfileAvatar(
+        userId: author.id,
+        avatarUrl: author.avatarUrl,
+        isLarge: isLarge,
+        resizeHeight: resizeHeight,
+        resizeWidth: resizeWidth,
+        onImagePick: onImagePick,
+        onLongPress: onLongPress,
+        radius: radius,
+        tappableVariant: tappableVariant,
+        scaleStrength: scaleStrength,
+        enableInactiveBorder: enableInactiveBorder,
+        withShimmerPlaceholder: withShimmerPlaceholder,
+        withAdaptiveBorder: withAdaptiveBorder,
+        onTap: (avatarUrl) {
+          if (onAvatarTap case final onAvatarTap?) {
+            onAvatarTap(avatarUrl);
+          } else {
+            context.pushNamed(
+              AppRoutes.userProfile.name,
+              pathParameters: {'user_id': author.id},
+            );
+          }
+        },
+      );
+    }
+
     // `context.read` (not `select`) so this works even when the avatar is
     // rendered inside a feed SliverList — `context.select` cannot cross a
     // sliver boundary to reach the app-level [AppBloc].

@@ -22,6 +22,12 @@ enum AppFeature {
   /// The usual feed: off, Home is the new (globe) feed alone, with no switch
   /// between the two, and the usual one is never built.
   classicFeed,
+
+  /// Stories, all of them: the Stories tab, making one, the rings round
+  /// avatars, highlights, story pins on the globes, a place's stories, the
+  /// story cards in chats, the archive. Off, none shows and none of their
+  /// work runs (stories waiting to upload wait).
+  stories,
 }
 
 /// Which [AppFeature]s are off: on until the server says otherwise, then as

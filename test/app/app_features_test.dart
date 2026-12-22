@@ -371,6 +371,27 @@ void main() {
       // The rest of Settings stays.
       expect(find.text(l10n.archiveText), findsOneWidget);
     });
+
+    testWidgets('Settings: no Archive (stories) while stories are off', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        AppFeaturesScope(
+          child: const MaterialApp(
+            localizationsDelegates: _l10n,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: Locale('en'),
+            home: SettingsPage(),
+          ),
+        ),
+      );
+      final l10n = tester.element(find.byType(SettingsPage)).l10n;
+      expect(find.text(l10n.archiveText), findsOneWidget);
+      AppFeatures.off.value = {AppFeature.stories};
+      await tester.pump();
+      expect(find.text(l10n.archiveText), findsNothing);
+      expect(find.text(l10n.savedText), findsOneWidget);
+    });
   });
 }
 

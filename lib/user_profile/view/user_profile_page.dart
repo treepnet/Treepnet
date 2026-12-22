@@ -544,9 +544,14 @@ class _PostsPageState extends State<PostsPage>
         SliverOverlapInjector(
           handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
         ),
-        SliverToBoxAdapter(
-          child: StoryHighlightsRow(userId: bloc.userId, isOwner: bloc.isOwner),
-        ),
+        // Highlights are stories: none while stories are switched off.
+        if (AppFeatures.isOnIn(context, AppFeature.stories))
+          SliverToBoxAdapter(
+            child: StoryHighlightsRow(
+              userId: bloc.userId,
+              isOwner: bloc.isOwner,
+            ),
+          ),
         BetterStreamBuilder<List<Post>>(
           initialData: const <Post>[],
           // Raw posts (not blocks): passed as feedPosts so a tapped tile

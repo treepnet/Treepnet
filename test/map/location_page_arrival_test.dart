@@ -9,6 +9,7 @@ import 'package:posts_repository/posts_repository.dart';
 import 'package:shared/shared.dart';
 import 'package:stories_repository/stories_repository.dart';
 import 'package:treepnet/app/app.dart';
+import 'package:treepnet/app/features/app_features.dart';
 import 'package:treepnet/l10n/l10n.dart';
 import 'package:treepnet/map/view/location_posts_page.dart';
 import 'package:user_repository/user_repository.dart';
@@ -72,15 +73,17 @@ void main() {
             RepositoryProvider<StoriesRepository>.value(value: stories),
             RepositoryProvider<UserRepository>.value(value: users),
           ],
-          child: const MaterialApp(
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            locale: Locale('en'),
-            home: LocationPostsPage(
-              userId: 'author',
-              regionIso: 'UZ-TK',
-              regionName: 'Tashkent',
-              scope: LocationPostsScope.region,
+          child: AppFeaturesScope(
+            child: const MaterialApp(
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              locale: Locale('en'),
+              home: LocationPostsPage(
+                userId: 'author',
+                regionIso: 'UZ-TK',
+                regionName: 'Tashkent',
+                scope: LocationPostsScope.region,
+              ),
             ),
           ),
         ),
@@ -134,5 +137,30 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.text(l10n.noStoriesHereText), findsOneWidget);
+  });
+
+  testWidgets('stories switched off: the posts here alone, no tabs', (
+    tester,
+  ) async {
+    AppFeatures.off.value = {AppFeature.stories};
+    addTearDown(() => AppFeatures.off.value = const {});
+    await pump(tester);
+    postsHere.add(const []);
+    synced.complete();
+    await tester.pump();
+    await tester.pump();
+    final l10n = tester.element(find.byType(LocationPostsPage)).l10n;
+    expect(find.byType(TabBar), findsNothing);
+    expect(find.text(l10n.locationTabStories), findsNothing);
+    expect(empty(tester), findsOneWidget);
+  });
+
+  testWidgets('stories on: Posts and Stories tabs', (tester) async {
+    await pump(tester);
+    final l10n = tester.element(find.byType(LocationPostsPage)).l10n;
+    expect(find.byType(TabBar), findsOneWidget);
+    expect(find.text(l10n.locationTabStories), findsOneWidget);
+    synced.complete();
+    await tester.pump(const Duration(seconds: 11));
   });
 }

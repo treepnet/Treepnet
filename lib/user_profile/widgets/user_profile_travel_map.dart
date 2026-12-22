@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:posts_repository/posts_repository.dart';
 import 'package:treepnet/app/app.dart';
+import 'package:treepnet/app/features/app_features.dart';
 import 'package:treepnet/l10n/l10n.dart';
 import 'package:treepnet/map/map.dart';
 import 'package:treepnet/navigation/tab_reselect.dart';
@@ -134,13 +135,18 @@ class _UserProfileTravelMapState extends State<UserProfileTravelMap>
   void _subscribe() {
     final posts = context.read<PostsRepository>();
     final userId = widget.userId;
+    // Stories switched off: no story pins, nor their regions, nor their
+    // queries.
+    final stories = AppFeatures.isOn(AppFeature.stories);
     // Errors leave the last data in place, as the StreamBuilders did.
     void ignore(Object _) {}
     // The queries run again on any change to posts or stories, anyone's:
     // the same answer again changes nothing (the globe isn't built anew).
     _subscriptions.addAll([
       // Story pins are counted in here too, by the region saved with each pin.
-      posts.visitedRegionCountsOf(userId: userId).listen((visited) {
+      posts.visitedRegionCountsOf(userId: userId, withStories: stories).listen((
+        visited,
+      ) {
         if (mapEquals(visited, _visited)) return;
         setState(() => _visited = visited);
       }, onError: ignore),
@@ -163,13 +169,14 @@ class _UserProfileTravelMapState extends State<UserProfileTravelMap>
       }, onError: ignore),
       // Story locations also drop a pin — and they persist here even after
       // the 24h story has expired.
-      posts.storyPointsOf(userId: userId).listen((points) {
-        if (listEquals(points, _storyPoints)) return;
-        setState(() {
-          _storyPoints = points;
-          _points = [..._postPoints, ..._storyPoints];
-        });
-      }, onError: ignore),
+      if (stories)
+        posts.storyPointsOf(userId: userId).listen((points) {
+          if (listEquals(points, _storyPoints)) return;
+          setState(() {
+            _storyPoints = points;
+            _points = [..._postPoints, ..._storyPoints];
+          });
+        }, onError: ignore),
     ]);
   }
 

@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:treepnet/app/features/app_features.dart';
 import 'package:user_repository/user_repository.dart';
 
 /// Keeps [userId]'s profile syncing while [child] is on screen — for pages
@@ -43,7 +44,11 @@ class _ProfileSyncScopeState extends State<ProfileSyncScope> {
   SyncScope _open() {
     final users = context.read<UserRepository>();
     return widget.chatHeader
-        ? users.chatPeerScope(widget.userId)
+        // No ring, no stories synced, while stories are switched off.
+        ? users.chatPeerScope(
+            widget.userId,
+            withStories: AppFeatures.isOn(AppFeature.stories),
+          )
         : users.profileScope(widget.userId);
   }
 

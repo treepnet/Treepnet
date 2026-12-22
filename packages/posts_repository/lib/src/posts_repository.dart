@@ -111,9 +111,15 @@ class PostsRepository implements PostsBaseRepository {
   }) => _databaseClient.storyPointsOf(userId: userId);
 
   /// Broadcasts a map of ISO 3166-2 region code to the number of posts [userId]
-  /// has placed there, used to shade the travel map by density.
-  Stream<Map<String, int>> visitedRegionCountsOf({required String userId}) =>
-      _databaseClient.visitedRegionCountsOf(userId: userId);
+  /// has placed there, used to shade the travel map by density; story pins
+  /// too, [withStories].
+  Stream<Map<String, int>> visitedRegionCountsOf({
+    required String userId,
+    bool withStories = true,
+  }) => _databaseClient.visitedRegionCountsOf(
+    userId: userId,
+    withStories: withStories,
+  );
 
   @override
   Future<TravelMap?> travelMapOf({

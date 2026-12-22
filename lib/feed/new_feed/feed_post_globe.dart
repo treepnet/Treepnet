@@ -10,6 +10,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:posts_repository/posts_repository.dart';
 import 'package:shared/shared.dart' hide NumDurationExtension;
 import 'package:treepnet/app/app.dart';
+import 'package:treepnet/app/features/app_features.dart';
 import 'package:treepnet/feed/new_feed/feed_globe_mode.dart';
 import 'package:treepnet/feed/new_feed/feed_post_place.dart';
 import 'package:treepnet/feed/new_feed/feed_post_steps.dart';
@@ -361,7 +362,9 @@ class _FeedPostGlobeState extends State<FeedPostGlobe>
     _loaded = true;
     _map = map;
     _shown++;
-    _points = map?.points ?? const [];
+    // No story pins while stories are switched off.
+    final stories = AppFeatures.isOn(AppFeature.stories);
+    _points = (stories ? map?.points : map?.postPoints) ?? const [];
     final pin = map?.pinOf(widget.block.id);
     final spot = pin == null ? null : (lat: pin.lat, lng: pin.lng);
     _spot = spot;

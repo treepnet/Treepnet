@@ -16,6 +16,7 @@ import 'package:powersync/powersync.dart' show PowerSyncDatabase;
 import 'package:shared/shared.dart'
     show MediaBucket, MediaFileOptions, MediaUploadLink;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:treepnet/app/features/app_features.dart';
 import 'package:treepnet/app/services/media_upload_queue.dart';
 
 import '../helpers/powersync_test_db.dart';
@@ -482,5 +483,31 @@ void main() {
     await run();
     expect(queue.status.value?.failed, isTrue);
     expect(queue.status.value?.isStory, isFalse);
+  });
+
+  test('stories switched off: a story waits, kept, no banner; a post goes; '
+      'on again, the story goes', () async {
+    AppFeatures.off.value = {AppFeature.stories};
+    addTearDown(() => AppFeatures.off.value = const {});
+    await open(
+      posts: [_post('p1')],
+      stories: [_story('s1')],
+      tasks: [
+        task('s1', 0, bucket: 'stories'),
+        task('p1', 0),
+      ],
+    );
+    await run();
+    expect(bucket.uploaded, ['p1/image_0']);
+    expect(created.single.postId, 'p1');
+    expect(createdStories, isEmpty);
+    expect(queue.status.value?.isStory ?? false, isFalse);
+    expect(queue.pendingCountFor(_me), 1, reason: 'the story kept');
+
+    AppFeatures.off.value = const {};
+    await run();
+    await run();
+    expect(bucket.uploaded, ['p1/image_0', 's1/image_0']);
+    expect(createdStories, ['s1']);
   });
 }

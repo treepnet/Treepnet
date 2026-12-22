@@ -2,6 +2,7 @@ import 'package:app_ui/app_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:treepnet/app/app.dart';
+import 'package:treepnet/app/features/app_features.dart';
 import 'package:treepnet/chat/chat.dart';
 import 'package:treepnet/l10n/l10n.dart';
 import 'package:treepnet/settings/view/referral_page.dart';
@@ -50,9 +51,12 @@ class UserProfileHeader extends StatelessWidget {
           avatarUrl == null ? null : context.showImagePreview(avatarUrl),
       onAvatarTap: (imageUrl) {
         if (imageUrl == null) return;
-        if (!isOwner) context.showImagePreview(imageUrl);
-        if (isOwner) {
+        // The owner's makes a story; while stories are switched off, it is
+        // the photo, as for everyone.
+        if (isOwner && AppFeatures.isOn(AppFeature.stories)) {
           startStoryCreation(context, user);
+        } else {
+          context.showImagePreview(imageUrl);
         }
       },
       isLarge: true,

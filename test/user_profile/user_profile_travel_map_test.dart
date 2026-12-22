@@ -8,6 +8,7 @@ import 'package:posts_repository/posts_repository.dart';
 import 'package:shared/shared.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:treepnet/app/app.dart';
+import 'package:treepnet/app/features/app_features.dart';
 import 'package:treepnet/feed/new_feed/post_pin_card.dart';
 import 'package:treepnet/l10n/l10n.dart';
 import 'package:treepnet/map/geo_regions.dart';
@@ -318,6 +319,26 @@ void main() {
     expect(photo.center.dx, closeTo(at.dx, 0.5));
     expect(photo.bottom, closeTo(at.dy - GlobeView.pinIconTop - 2, 0.5));
     expect(view(tester).onTargetTap, isNotNull);
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('stories switched off: the posts’ pins and regions alone; the '
+      'stories’ never asked', (tester) async {
+    AppFeatures.off.value = {AppFeature.stories};
+    addTearDown(() => AppFeatures.off.value = const {});
+    when(
+      () => posts.visitedRegionCountsOf(userId: 'author', withStories: false),
+    ).thenAnswer((_) => regions.stream);
+    await pump(tester);
+    await answer(tester, posted: _pins, visited: const {'TR-34': 1});
+    expect(view(tester).points, [
+      (lat: 41.01, lng: 28.97, name: null),
+      (lat: 19.07, lng: 72.88, name: null),
+    ]);
+    verify(
+      () => posts.visitedRegionCountsOf(userId: 'author', withStories: false),
+    ).called(1);
+    verifyNever(() => posts.storyPointsOf(userId: any(named: 'userId')));
     await tester.pump(const Duration(seconds: 1));
   });
 }

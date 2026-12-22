@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:powersync/powersync.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared/shared.dart' as shared;
+import 'package:treepnet/app/features/app_features.dart';
 import 'package:treepnet/monitoring/crash_reporter.dart';
 
 /// Task definition for a pending media upload.
@@ -548,6 +549,9 @@ class MediaUploadQueue {
       }
     });
 
+    // Stories switched on again: the ones held go on.
+    AppFeatures.off.addListener(_onFeaturesChanged);
+
     // Run initial processing trigger on startup.
     triggerProcessing();
     unawaited(_refreshStatus());
@@ -580,6 +584,7 @@ class MediaUploadQueue {
 
   /// Disposes resources.
   void dispose() {
+    AppFeatures.off.removeListener(_onFeaturesChanged);
     _syncStatusSubscription?.cancel();
     _retryTimer?.cancel();
     _postedTimer?.cancel();
@@ -864,13 +869,27 @@ class MediaUploadQueue {
   }
 
   Future<void> _processQueue() async {
+    // Stories switched off (AppFeatures): those shared wait, kept on the
+    // phone, for them to be on again; nothing of theirs is done meanwhile.
+    final stories = AppFeatures.isOn(AppFeature.stories);
     await _prepareDrafts();
-    await _prepareStories();
+    if (stories) await _prepareStories();
     await _uploadDueTasks();
     await _createReadyPosts();
-    await _createReadyStories();
+    if (stories) await _createReadyStories();
     await _refreshStatus();
   }
+
+  void _onFeaturesChanged() {
+    triggerProcessing();
+    unawaited(_refreshStatus());
+  }
+
+  /// The stories whose files wait while stories are switched off (none while
+  /// they are on).
+  Set<String> _heldStories() => AppFeatures.isOn(AppFeature.stories)
+      ? const {}
+      : _loadStories().keys.toSet();
 
   /// Compresses shared stories and queues their uploads (bucket `stories`,
   /// `<storyId>/image`, as the app always stored them).
@@ -1127,9 +1146,10 @@ class MediaUploadQueue {
         .where((d) => _isMine(d.userId))
         .toList();
     if (drafts.isEmpty) {
-      final stories = _loadStories().values
-          .where((s) => _isMine(s.userId))
-          .toList();
+      // (None shown while stories are switched off: they wait.)
+      final stories = AppFeatures.isOn(AppFeature.stories)
+          ? _loadStories().values.where((s) => _isMine(s.userId)).toList()
+          : const <PendingStory>[];
       if (stories.isEmpty) {
         _status.value = _posted;
         return;
@@ -1216,9 +1236,11 @@ class MediaUploadQueue {
     // Every due task gets its own try: one failing file no longer blocks the
     // ones queued after it.
     final now = DateTime.now();
+    final held = _heldStories();
     final due = <PendingUploadTask>[
       for (final task in tasks)
         if (!(task.nextAttemptAt?.isAfter(now) ?? false) &&
+            !held.contains(task.postId) &&
             // Another account's file waits for it to sign in again.
             (_ownerOf(task.postId) == null || _isMine(_ownerOf(task.postId)!)))
           task,
@@ -1415,7 +1437,10 @@ class MediaUploadQueue {
   /// have to wait for the next reconnect.
   void _scheduleRetry() {
     _retryTimer?.cancel();
+    // A held story's file isn't due, however long it has waited.
+    final held = _heldStories();
     final pending = _loadTasks()
+        .where((t) => !held.contains(t.postId))
         .map((t) => t.nextAttemptAt)
         .whereType<DateTime>()
         .toList();

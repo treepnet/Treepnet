@@ -416,8 +416,12 @@ abstract class PostsBaseRepository {
   /// Returns a real-time stream mapping each ISO 3166-2 region code to the
   /// number of posts and story pins [userId] has placed there (plus regions
   /// marked visited without either) — used to shade each region on the
-  /// travel map by density.
-  Stream<Map<String, int>> visitedRegionCountsOf({required String userId});
+  /// travel map by density. Without [withStories], the posts and marked
+  /// regions alone (stories switched off in the app).
+  Stream<Map<String, int>> visitedRegionCountsOf({
+    required String userId,
+    bool withStories = true,
+  });
 
   /// [userId]'s travel globe from the server (regions and pins, each post's
   /// pin with its id and photo), for the new feed and Trends: they show
@@ -657,9 +661,9 @@ abstract class DatabaseClient
   /// the people they follow.
   SyncScope profileScope(String userId);
 
-  /// What a chat thread's header needs of [userId] (their card and stories),
-  /// while the thread is open.
-  SyncScope chatPeerScope(String userId);
+  /// What a chat thread's header needs of [userId] (their card and stories,
+  /// [withStories]), while the thread is open.
+  SyncScope chatPeerScope(String userId, {bool withStories = true});
 
   /// Keeps a post (by [ownerId]), its counts and comments on the phone while
   /// a screen shows them.
@@ -710,10 +714,10 @@ class PowerSyncDatabaseClient extends DatabaseClient {
       : _powerSyncRepository.profileScope(userId);
 
   @override
-  SyncScope chatPeerScope(String userId) =>
+  SyncScope chatPeerScope(String userId, {bool withStories = true}) =>
       userId.isEmpty || userId == currentUserId
       ? SyncScope.none()
-      : _powerSyncRepository.chatPeerScope(userId);
+      : _powerSyncRepository.chatPeerScope(userId, withStories: withStories);
 
   @override
   SyncScope postScope({required String postId, required String ownerId}) =>
@@ -944,11 +948,13 @@ SELECT * FROM profiles WHERE id = ?
   }
 
   @override
-  Stream<Map<String, int>> visitedRegionCountsOf({required String userId}) =>
-      _powerSyncRepository
-          .db()
-          .watch(
-            '''
+  Stream<Map<String, int>> visitedRegionCountsOf({
+    required String userId,
+    bool withStories = true,
+  }) => _powerSyncRepository
+      .db()
+      .watch(
+        '''
     SELECT region AS location_region, SUM(c) AS c FROM (
       SELECT location_region AS region, COUNT(*) AS c FROM posts
       WHERE user_id = ?1 AND location_region IS NOT NULL
@@ -958,27 +964,30 @@ SELECT * FROM profiles WHERE id = ?
       -- Regions marked without a post still colour the map.
       SELECT region_iso AS region, 1 AS c FROM visited_regions
       WHERE user_id = ?1
-      UNION ALL
-      -- So does a story pinned to a place, by the region saved with the pin
-      -- (the same pins storyPointsOf draws). The maps used to work this out
-      -- from each pin's coordinates on every repaint.
-      SELECT ls.region_iso AS region, COUNT(*) AS c FROM location_stories ls
-        INNER JOIN stories s ON s.id = ls.story_id AND s.user_id = ls.user_id
-      WHERE ls.user_id = ?1 AND ls.lat IS NOT NULL AND ls.lng IS NOT NULL
-        AND ls.region_iso IS NOT NULL AND ls.region_iso != ''
-      GROUP BY ls.region_iso
+      ${withStories ? _storyRegionsSql : ''}
     )
     WHERE ${_visibleAuthorSql('?1')}
     GROUP BY region
     ''',
-            parameters: [userId],
-          )
-          .map(
-            (result) => <String, int>{
-              for (final row in result)
-                row['location_region'] as String: (row['c'] as num).toInt(),
-            },
-          );
+        parameters: [userId],
+      )
+      .map(
+        (result) => <String, int>{
+          for (final row in result)
+            row['location_region'] as String: (row['c'] as num).toInt(),
+        },
+      );
+
+  /// A story pinned to a place colours its region too, by the region saved
+  /// with the pin (the same pins storyPointsOf draws). The maps used to work
+  /// this out from each pin's coordinates on every repaint.
+  static const _storyRegionsSql = '''
+      UNION ALL
+      SELECT ls.region_iso AS region, COUNT(*) AS c FROM location_stories ls
+        INNER JOIN stories s ON s.id = ls.story_id AND s.user_id = ls.user_id
+      WHERE ls.user_id = ?1 AND ls.lat IS NOT NULL AND ls.lng IS NOT NULL
+        AND ls.region_iso IS NOT NULL AND ls.region_iso != ''
+      GROUP BY ls.region_iso''';
 
   /// Travel globes fetched, each kept [_travelLife]; the last fetched last,
   /// at most [_travelKept].
