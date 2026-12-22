@@ -1000,7 +1000,7 @@ class _FeedPostGlobeState extends State<FeedPostGlobe>
           Positioned.fromRect(
             key: ValueKey('other:${pin.postId}'),
             rect: rect,
-            child: OtherPinPhoto(url: pin.thumb!),
+            child: OtherPinPhoto(url: pin.thumb!, photos: pin.photos),
           ),
         // The new feed's card hangs from its arrow, gone as it grows (and
         // kept while another post grows: the card stays on its pin).

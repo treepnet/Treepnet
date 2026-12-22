@@ -33,13 +33,20 @@ class _MockPowerSync extends Mock implements PowerSyncRepository {}
 /// The posts' photos on their pins, in the order drawn (the topmost last).
 final _photos = find.byWidgetPredicate((w) => w is OtherPinPhoto);
 
-TrendsPin _pin(String id, double lat, double lng, {bool photo = true}) => (
+TrendsPin _pin(
+  String id,
+  double lat,
+  double lng, {
+  bool photo = true,
+  int photos = 1,
+}) => (
   postId: id,
   userId: 'user-$id',
   lat: lat,
   lng: lng,
   name: null,
   thumb: photo ? 'https://p/$id.jpg' : null,
+  photos: photos,
 );
 
 /// The photo of post [id] on its pin.
@@ -155,8 +162,9 @@ void main() {
             'lng': 69.2,
             'name': 'Tashkent',
             'thumb': 'https://p/a.jpg',
+            'photos': 3,
           },
-          // No photo (yet): its pin, without one.
+          // No photo (yet): its pin, without one. No count (before 047): 1.
           {'post_id': 'b', 'user_id': 'u2', 'lat': 41, 'lng': 29, 'thumb': ''},
           // Rows that won't read: none.
           {'post_id': 'c', 'lat': 1, 'lng': 2},
@@ -172,6 +180,7 @@ void main() {
           lng: 69.2,
           name: 'Tashkent',
           thumb: 'https://p/a.jpg',
+          photos: 3,
         ),
         (
           postId: 'b',
@@ -180,6 +189,7 @@ void main() {
           lng: 29.0,
           name: null,
           thumb: null,
+          photos: 1,
         ),
       ]);
       expect(globe.points, hasLength(2));
@@ -200,7 +210,8 @@ void main() {
           // Tashkent's own spot again: one photo a spot.
           _pin('tashkent2', 41.31, 69.24),
           // Istanbul and Mumbai: far enough to show on the whole globe.
-          _pin('istanbul', 41.01, 28.97),
+          // A post of several photos.
+          _pin('istanbul', 41.01, 28.97, photos: 3),
           _pin('mumbai', 19.07, 72.88),
           // No photo: none.
           _pin('bukhara', 39.77, 64.42, photo: false),
@@ -232,6 +243,9 @@ void main() {
     );
     expect(photo.center.dx, closeTo(at.dx, 0.5));
     expect(photo.bottom, closeTo(at.dy - GlobeView.pinIconTop - 2, 0.5));
+    // The several photos' mark on Istanbul's, none on Mumbai's.
+    expect(tester.widget<OtherPinPhoto>(_photoOf('istanbul')).photos, 3);
+    expect(tester.widget<OtherPinPhoto>(_photoOf('mumbai')).photos, 1);
 
     // Zoomed in over Uzbekistan: Tashkent comes out from under Samarkand,
     // the less popular drawn under.

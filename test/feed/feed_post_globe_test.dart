@@ -282,7 +282,14 @@ void main() {
         (_) async => TravelMap(
           regions: const {},
           pins: [
-            (postId: 'post-1', lat: lat, lng: lng, name: null, thumb: null),
+            (
+              postId: 'post-1',
+              lat: lat,
+              lng: lng,
+              name: null,
+              thumb: null,
+              photos: 1,
+            ),
           ],
         ),
       );
@@ -329,6 +336,7 @@ void main() {
             lng: 69.23,
             name: null,
             thumb: 'https://p/1.jpg',
+            photos: 1,
           ),
           // Istanbul and Mumbai: far enough to show on the whole globe.
           (
@@ -337,6 +345,7 @@ void main() {
             lng: 28.97,
             name: null,
             thumb: 'https://p/2.jpg',
+            photos: 1,
           ),
           (
             postId: 'post-3',
@@ -344,6 +353,7 @@ void main() {
             lng: 72.88,
             name: null,
             thumb: 'https://p/3.jpg',
+            photos: 1,
           ),
           // Samarkand: next to Tashkent on the whole globe, under its photo;
           // its own once zoomed in.
@@ -353,6 +363,7 @@ void main() {
             lng: 66.96,
             name: null,
             thumb: 'https://p/7.jpg',
+            photos: 1,
           ),
           // On this post's own spot: under its photo, not shown.
           (
@@ -361,10 +372,25 @@ void main() {
             lng: 69.23,
             name: null,
             thumb: 'https://p/4.jpg',
+            photos: 1,
           ),
           // No photo (from before 041), and a story pin: none.
-          (postId: 'post-5', lat: 37.2, lng: 67.3, name: null, thumb: null),
-          (postId: null, lat: 40.1, lng: 65.4, name: null, thumb: null),
+          (
+            postId: 'post-5',
+            lat: 37.2,
+            lng: 67.3,
+            name: null,
+            thumb: null,
+            photos: 1,
+          ),
+          (
+            postId: null,
+            lat: 40.1,
+            lng: 65.4,
+            name: null,
+            thumb: null,
+            photos: 1,
+          ),
           // Round the back of the globe: none.
           (
             postId: 'post-6',
@@ -372,6 +398,7 @@ void main() {
             lng: -110,
             name: null,
             thumb: 'https://p/6.jpg',
+            photos: 1,
           ),
         ],
       ),

@@ -63,7 +63,14 @@ void main() {
       (_) async => const TravelMap(
         regions: {'UZ-SA': 1},
         pins: [
-          (postId: 'older', lat: 39.65, lng: 66.96, name: null, thumb: null),
+          (
+            postId: 'older',
+            lat: 39.65,
+            lng: 66.96,
+            name: null,
+            thumb: null,
+            photos: 1,
+          ),
         ],
       ),
     );

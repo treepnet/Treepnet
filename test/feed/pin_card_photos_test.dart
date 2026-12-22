@@ -118,6 +118,26 @@ void main() {
     expect(_dots, findsNothing);
   });
 
+  testWidgets("small pin photos (others' posts): the mark for several", (
+    tester,
+  ) async {
+    final mark = find.byKey(const ValueKey('pinPhotoSeveral'));
+    Future<void> photo(int photos) => tester.pumpWidget(
+      MaterialApp(
+        home: Center(
+          child: SizedBox.square(
+            dimension: 60,
+            child: OtherPinPhoto(url: 'https://p/1.jpg', photos: photos),
+          ),
+        ),
+      ),
+    );
+    await photo(4);
+    expect(mark, findsOneWidget);
+    await photo(1);
+    expect(mark, findsNothing);
+  });
+
   testWidgets("a tap on the grown photos is still the card's", (tester) async {
     var taps = 0;
     await tester.pumpWidget(

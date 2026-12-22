@@ -447,7 +447,7 @@ class _TrendsGlobeViewState extends State<TrendsGlobeView>
           Positioned.fromRect(
             key: ValueKey('trends:${pin.postId}'),
             rect: rect,
-            child: OtherPinPhoto(url: pin.thumb!),
+            child: OtherPinPhoto(url: pin.thumb!, photos: pin.photos),
           ),
         if (shown != null && (shownFrom != null || t > 0))
           Positioned.fromRect(

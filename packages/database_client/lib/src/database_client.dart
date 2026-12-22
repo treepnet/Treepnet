@@ -1130,8 +1130,9 @@ SELECT * FROM profiles WHERE id = ?
           .watch(
             // visitedPointsOf's posts, order and numbers (the globe knows a
             // pin by its exact lat and lng), with the post's id and picture
-            // (the server's post_thumb). Bad media JSON leaves a pin with no
-            // picture, not a failed query: that would lose every pin.
+            // (the server's post_thumb), and how many photos it has. Bad
+            // media JSON leaves a pin with no picture (and 1), not a failed
+            // query: that would lose every pin.
             '''
     SELECT id, location_lat, location_lng, location_name,
       CASE WHEN json_valid(media) AND ${_postReadySql('posts')} THEN
@@ -1141,7 +1142,8 @@ SELECT * FROM profiles WHERE id = ?
             NULLIF(json_extract(media, '\$[0].thumb_url'), ''),
             json_extract(media, '\$[0].url'))
         END, '')
-      END AS thumb
+      END AS thumb,
+      CASE WHEN json_valid(media) THEN json_array_length(media) END AS photos
     FROM posts
     WHERE user_id = ?1 AND location_lat IS NOT NULL AND location_lng IS NOT NULL
       AND ${_visibleAuthorSql('?1')}
@@ -1161,6 +1163,7 @@ SELECT * FROM profiles WHERE id = ?
                     final String url => url,
                     _ => null,
                   },
+                  photos: pinPhotos(row['photos']),
                 ),
             ],
           );

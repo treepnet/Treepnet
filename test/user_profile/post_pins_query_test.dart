@@ -109,6 +109,27 @@ void main() {
     });
   });
 
+  test('how many photos each post has (1 when it cannot be told)', () async {
+    await post('one', media: _image());
+    await post(
+      'three',
+      media: jsonEncode([
+        for (var i = 1; i <= 3; i++)
+          {'id': 'm$i', 'type': '__image_media__', 'url': 'https://p/$i.jpg'},
+      ]),
+    );
+    await post('empty', media: '[]');
+    await post('bad', media: 'not json');
+    await post('null');
+    expect(
+      {
+        for (final pin in await client.postPinsOf(userId: _me).first)
+          pin.postId!: pin.photos,
+      },
+      {'one': 1, 'three': 3, 'empty': 1, 'bad': 1, 'null': 1},
+    );
+  });
+
   test("someone else's upload not finished: a pin without a picture", () async {
     await post('ready', user: _other, media: _image());
     await post(

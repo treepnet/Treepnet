@@ -515,12 +515,16 @@ class _Author extends StatelessWidget {
 }
 
 /// Another of the author's posts on its pin (Trends): its small photo,
-/// white-edged (more faintly than the post's own). A picture: a drag over it
-/// turns the globe; its taps are told by a listener over the photos.
+/// white-edged (more faintly than the post's own), with the grids' layers
+/// mark when the post has several [photos]. A picture: a drag over it turns
+/// the globe; its taps are told by a listener over the photos.
 class OtherPinPhoto extends StatelessWidget {
-  const OtherPinPhoto({required this.url, super.key});
+  const OtherPinPhoto({required this.url, this.photos = 1, super.key});
 
   final String url;
+
+  /// How many photos its post has.
+  final int photos;
 
   @override
   Widget build(BuildContext context) {
@@ -549,7 +553,25 @@ class OtherPinPhoto extends StatelessWidget {
           ),
           child: ClipRRect(
             borderRadius: radius,
-            child: BlurHashImageThumbnail(url: url, decodeWidth: 240),
+            child: photos <= 1
+                ? BlurHashImageThumbnail(url: url, decodeWidth: 240)
+                : Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      BlurHashImageThumbnail(url: url, decodeWidth: 240),
+                      const Positioned(
+                        top: 3,
+                        right: 3,
+                        child: Icon(
+                          Icons.layers,
+                          key: ValueKey('pinPhotoSeveral'),
+                          size: 13,
+                          color: AppColors.white,
+                          shadows: [Shadow(blurRadius: 2)],
+                        ),
+                      ),
+                    ],
+                  ),
           ),
         ),
       ),

@@ -30,7 +30,16 @@ final globePost = PostLargeBlock(
 /// The author's travel map: one region, the post's pin.
 const tashkentMap = TravelMap(
   regions: {'UZ-TK': 1},
-  pins: [(postId: 'post-1', lat: 41.36, lng: 69.23, name: 'City', thumb: null)],
+  pins: [
+    (
+      postId: 'post-1',
+      lat: 41.36,
+      lng: 69.23,
+      name: 'City',
+      thumb: null,
+      photos: 1,
+    ),
+  ],
 );
 
 /// What a post's globe (FeedPostGlobe) needs around it: the signed-in

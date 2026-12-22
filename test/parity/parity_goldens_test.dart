@@ -83,6 +83,7 @@ const _map = TravelMap(
       lng: 69.23,
       name: 'Magic City',
       thumb: 'file:///parity-missing/thumb1.jpg',
+      photos: 1,
     ),
     (
       postId: 'post-2',
@@ -90,6 +91,7 @@ const _map = TravelMap(
       lng: 66.96,
       name: null,
       thumb: 'file:///parity-missing/thumb2.jpg',
+      photos: 1,
     ),
     (
       postId: 'post-3',
@@ -97,6 +99,7 @@ const _map = TravelMap(
       lng: 28.97,
       name: null,
       thumb: 'file:///parity-missing/thumb3.jpg',
+      photos: 1,
     ),
     (
       postId: 'post-4',
@@ -104,8 +107,9 @@ const _map = TravelMap(
       lng: 72.88,
       name: null,
       thumb: 'file:///parity-missing/thumb4.jpg',
+      photos: 1,
     ),
-    (postId: null, lat: 40.1, lng: 65.4, name: 'Story', thumb: null),
+    (postId: null, lat: 40.1, lng: 65.4, name: 'Story', thumb: null, photos: 1),
   ],
 );
 

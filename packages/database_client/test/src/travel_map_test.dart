@@ -33,8 +33,15 @@ Map<String, dynamic> _row(String id) => {
       'lng': 69.23,
       'name': 'City',
       'thumb': 'https://photos/p1_480.jpg',
+      'photos': 4,
     },
-    {'post_id': null, 'lat': 41.39, 'lng': 69.65, 'name': 'Rest'},
+    {
+      'post_id': null,
+      'lat': 41.39,
+      'lng': 69.65,
+      'name': 'Rest',
+      'photos': null,
+    },
     {'post_id': 'bad', 'lat': null, 'lng': 1},
   ],
 };
@@ -52,6 +59,9 @@ void main() {
     // Each post's small photo (migration 041); a story pin has none.
     expect(map.pinOf('p1')?.thumb, 'https://photos/p1_480.jpg');
     expect(map.pins.last.thumb, isNull);
+    // How many photos (migration 047); a story pin's none, so 1.
+    expect(map.pins.first.photos, 4);
+    expect(map.pins.last.photos, 1);
   });
 
   test('a row from before 041, with no photos, still reads', () {
@@ -63,6 +73,8 @@ void main() {
       ],
     });
     expect(map.pinOf('p1')?.thumb, isNull);
+    // Nor a count (before 047): one photo.
+    expect(map.pins.single.photos, 1);
   });
 
   group('travelMapOf', () {

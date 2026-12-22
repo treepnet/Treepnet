@@ -25,7 +25,7 @@ typedef _Point = ({double lat, double lng, String? name});
 const _istanbul = (lat: 41.01, lng: 28.97);
 
 TravelPin _pin(String id, double lat, double lng, {String? thumb}) =>
-    (postId: id, lat: lat, lng: lng, name: null, thumb: thumb);
+    (postId: id, lat: lat, lng: lng, name: null, thumb: thumb, photos: 1);
 
 final _pins = [
   _pin('post-2', 41.01, 28.97, thumb: 'https://p/2.jpg'),

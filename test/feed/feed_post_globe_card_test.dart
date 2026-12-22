@@ -246,7 +246,14 @@ void main() {
         (_) async => TravelMap(
           regions: const {},
           pins: [
-            (postId: 'post-1', lat: lat, lng: lng, name: null, thumb: null),
+            (
+              postId: 'post-1',
+              lat: lat,
+              lng: lng,
+              name: null,
+              thumb: null,
+              photos: 1,
+            ),
           ],
         ),
       );
@@ -306,7 +313,14 @@ void main() {
       (_) async => const TravelMap(
         regions: {},
         pins: [
-          (postId: 'post-1', lat: 41.36, lng: 69.23, name: null, thumb: null),
+          (
+            postId: 'post-1',
+            lat: 41.36,
+            lng: 69.23,
+            name: null,
+            thumb: null,
+            photos: 1,
+          ),
           // Istanbul and Mumbai: far enough to show on the whole globe.
           (
             postId: 'post-2',
@@ -314,6 +328,7 @@ void main() {
             lng: 28.97,
             name: null,
             thumb: 'https://p/2.jpg',
+            photos: 1,
           ),
           (
             postId: 'post-3',
@@ -321,6 +336,7 @@ void main() {
             lng: 72.88,
             name: null,
             thumb: 'https://p/3.jpg',
+            photos: 1,
           ),
           // Samarkand: next to Tashkent, under the card.
           (
@@ -329,6 +345,7 @@ void main() {
             lng: 66.96,
             name: null,
             thumb: 'https://p/7.jpg',
+            photos: 1,
           ),
         ],
       ),

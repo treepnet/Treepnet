@@ -33,6 +33,7 @@ const _pins = <TravelPin>[
     lng: 28.97,
     name: null,
     thumb: 'https://p/2.jpg',
+    photos: 1,
   ),
   (
     postId: 'post-3',
@@ -40,6 +41,7 @@ const _pins = <TravelPin>[
     lng: 72.88,
     name: null,
     thumb: 'https://p/3.jpg',
+    photos: 1,
   ),
   // An older post on Istanbul's spot: under the newer one's photo.
   (
@@ -48,11 +50,19 @@ const _pins = <TravelPin>[
     lng: 28.97,
     name: null,
     thumb: 'https://p/4.jpg',
+    photos: 1,
   ),
   // No picture: a plain pin.
-  (postId: 'post-5', lat: 37.2, lng: 67.3, name: null, thumb: null),
+  (postId: 'post-5', lat: 37.2, lng: 67.3, name: null, thumb: null, photos: 1),
   // Round the back of the globe.
-  (postId: 'post-6', lat: -20, lng: -110, name: null, thumb: 'https://p/6.jpg'),
+  (
+    postId: 'post-6',
+    lat: -20,
+    lng: -110,
+    name: null,
+    thumb: 'https://p/6.jpg',
+    photos: 1,
+  ),
 ];
 
 /// The globe's pins: the posts', then a story's (no photo).
@@ -239,6 +249,7 @@ void main() {
         lng: 69.28,
         name: null,
         thumb: 'https://p/t.jpg',
+        photos: 1,
       ),
       (
         postId: 'samarkand',
@@ -246,6 +257,7 @@ void main() {
         lng: 66.96,
         name: null,
         thumb: 'https://p/s.jpg',
+        photos: 1,
       ),
     ];
     await pump(tester, globe(pins: pins));
@@ -275,6 +287,7 @@ void main() {
             lng: lng.toDouble(),
             name: null,
             thumb: 'https://p/$lat:$lng.jpg',
+            photos: 1,
           ),
     ];
     await pump(tester, globe(pins: pins), size: const Size(1600, 1600));
@@ -289,9 +302,23 @@ void main() {
   ) async {
     const pins = <TravelPin>[
       // Its photo all in the top band, over the globe's north.
-      (postId: 'north', lat: 70, lng: 50, name: null, thumb: 'https://p/n.jpg'),
+      (
+        postId: 'north',
+        lat: 70,
+        lng: 50,
+        name: null,
+        thumb: 'https://p/n.jpg',
+        photos: 1,
+      ),
       // Its photo across the band's edge.
-      (postId: 'mid', lat: 40, lng: 50, name: null, thumb: 'https://p/m.jpg'),
+      (
+        postId: 'mid',
+        lat: 40,
+        lng: 50,
+        name: null,
+        thumb: 'https://p/m.jpg',
+        photos: 1,
+      ),
     ];
     await pump(
       tester,
@@ -522,7 +549,7 @@ void main() {
 
     // No post with a picture: no layer, and nothing drawn at all.
     const plain = <TravelPin>[
-      (postId: 'p', lat: 41.01, lng: 28.97, name: null, thumb: null),
+      (postId: 'p', lat: 41.01, lng: 28.97, name: null, thumb: null, photos: 1),
     ];
     await pump(tester, globe(pins: plain));
     await tester.pump();
@@ -672,6 +699,7 @@ void main() {
             lng: 28.97,
             name: null,
             thumb: 'https://p/9.jpg',
+            photos: 1,
           ),
           ..._pins,
         ],

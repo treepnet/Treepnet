@@ -99,7 +99,8 @@ class _ProfilePhotoGlobeState extends State<ProfilePhotoGlobe>
 
   /// Each photo as last drawn, by its post: the same widget again while its
   /// picture is the same, so a frame of the globe only moves it.
-  Map<String, ({String url, Widget photo})> _photoWidgets = const {};
+  Map<String, ({String url, int count, Widget photo})> _photoWidgets =
+      const {};
 
   /// The globe, made again only when this widget is (new data, the covered
   /// parts changed, the map's regions in): the card growing, shrinking or
@@ -602,7 +603,7 @@ class _ProfilePhotoGlobeState extends State<ProfilePhotoGlobe>
         ? null
         : PinCardPlace.over(shownAt, size).card;
 
-    final placed = <(String, Rect, String)>[];
+    final placed = <(String, Rect, String, int)>[];
     final taken = <Rect>[];
     // A region's merged pins are all drawn at one spot: the first there
     // decides for them all.
@@ -620,9 +621,9 @@ class _ProfilePhotoGlobeState extends State<ProfilePhotoGlobe>
       if (!rect.overlaps(visible)) continue;
       if (taken.any((other) => _covers(other, rect))) continue;
       taken.add(rect);
-      placed.add((id, rect, photo.pin.thumb!));
+      placed.add((id, rect, photo.pin.thumb!, photo.pin.photos));
     }
-    _photoHits = [for (final (id, rect, _) in placed) (id, rect)];
+    _photoHits = [for (final (id, rect, _, _) in placed) (id, rect)];
 
     // Grown: across the visible part, in its middle (as high as fits) —
     // below what stands over its top ([ProfilePhotoGlobe.grownTop]).
@@ -659,16 +660,22 @@ class _ProfilePhotoGlobeState extends State<ProfilePhotoGlobe>
       height,
     );
 
-    final photos = <String, ({String url, Widget photo})>{};
+    final photos = <String, ({String url, int count, Widget photo})>{};
     final children = <Widget>[];
-    for (final (id, rect, url) in placed) {
+    for (final (id, rect, url, count) in placed) {
       final last = _photoWidgets[id];
-      final photo = last != null && last.url == url
+      final photo = last != null && last.url == url && last.count == count
           ? last
           // On a layer of its own: a frame of the globe moves it without
           // drawing it again, and its picture coming in (its spinner) draws
           // it alone, not every photo.
-          : (url: url, photo: RepaintBoundary(child: OtherPinPhoto(url: url)));
+          : (
+              url: url,
+              count: count,
+              photo: RepaintBoundary(
+                child: OtherPinPhoto(url: url, photos: count),
+              ),
+            );
       photos[id] = photo;
       children.add(
         Positioned.fromRect(

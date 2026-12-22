@@ -1,5 +1,7 @@
-/// A post on Trends' globe: its spot, its small photo (`thumb`) and whose it
-/// is (`userId`).
+import 'package:database_client/src/travel_map.dart' show pinPhotos;
+
+/// A post on Trends' globe: its spot, its small photo (`thumb`), whose it
+/// is (`userId`) and how many photos it has (`photos`).
 typedef TrendsPin = ({
   String postId,
   String userId,
@@ -7,6 +9,7 @@ typedef TrendsPin = ({
   double lng,
   String? name,
   String? thumb,
+  int photos,
 });
 
 /// What Trends' globe shows, from the server (`trends_globe`): every post
@@ -44,6 +47,7 @@ class TrendsGlobe {
           lng: lng.toDouble(),
           name: name is String ? name : null,
           thumb: thumb is String && thumb.isNotEmpty ? thumb : null,
+          photos: pinPhotos(p['photos']),
         ));
       }
     }

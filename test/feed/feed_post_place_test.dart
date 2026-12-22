@@ -30,7 +30,16 @@ void main() {
   void pinNamed(String? name, {double lat = 41.31, double lng = 69.28}) =>
       map = TravelMap(
         regions: const {},
-        pins: [(postId: 'post-1', lat: lat, lng: lng, name: name, thumb: null)],
+        pins: [
+          (
+            postId: 'post-1',
+            lat: lat,
+            lng: lng,
+            name: name,
+            thumb: null,
+            photos: 1,
+          ),
+        ],
       );
 
   Future<void> pump(

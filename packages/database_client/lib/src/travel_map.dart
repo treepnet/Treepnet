@@ -1,12 +1,18 @@
-/// A pin on a travel globe: a post's spot (with its [postId] and its small
-/// photo, [thumb]) or a story pin's (no post, no photo).
+/// A pin on a travel globe: a post's spot (with its [postId], its small
+/// photo, [thumb], and how many photos the post has, `photos`) or a story
+/// pin's (no post, no photo, `photos` 1).
 typedef TravelPin = ({
   String? postId,
   double lat,
   double lng,
   String? name,
   String? thumb,
+  int photos,
 });
+
+/// A pin's photo count as the server sends it (from migration 047 on):
+/// 1 when it sends none.
+int pinPhotos(Object? value) => value is num && value >= 1 ? value.toInt() : 1;
 
 /// What a person's travel globe shows, from the server (`travel_maps`): the
 /// regions coloured — region iso to how many things are there — and the
@@ -38,6 +44,7 @@ class TravelMap {
           name: p['name'] as String?,
           // From migration 041 on; none before it.
           thumb: thumb is String && thumb.isNotEmpty ? thumb : null,
+          photos: pinPhotos(p['photos']),
         ));
       }
     }
