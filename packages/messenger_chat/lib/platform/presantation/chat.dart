@@ -576,13 +576,21 @@ class _MessengerChatState extends State<MessengerChat> with WidgetsBindingObserv
 
             // 2. Message List Layer
             Positioned.fill(
-              child: _MessageList(
-                messageStyle: widget.messageStyle,
-                bottomPaddingNotifier: _bottomPaddingNotifier,
-                hasAppBar: widget.chatAppBarStyle != null,
-                listScrollController: _listScrollController,
-                onReply: _startReply,
-                onLongPress: _onMessageMenu,
+              // A tap on the messages closes the keyboard, as in any chat:
+              // an iPhone's has no key for it (the field takes new lines),
+              // so it stayed over the thread until the chat was left. A
+              // message's own taps (a photo, a link) still go to it.
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onTap: _focusNode.unfocus,
+                child: _MessageList(
+                  messageStyle: widget.messageStyle,
+                  bottomPaddingNotifier: _bottomPaddingNotifier,
+                  hasAppBar: widget.chatAppBarStyle != null,
+                  listScrollController: _listScrollController,
+                  onReply: _startReply,
+                  onLongPress: _onMessageMenu,
+                ),
               ),
             ),
 

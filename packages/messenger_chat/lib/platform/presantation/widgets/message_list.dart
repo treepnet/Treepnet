@@ -209,6 +209,9 @@ class _MessageListState extends State<_MessageList> {
                 return ListView.builder(
                   controller: widget.listScrollController,
                   reverse: true,
+                  // Scrolling the messages puts the keyboard away.
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
                   padding: EdgeInsets.only(
                     bottom: bottomPadding + 8,
                     top: topPadding,
