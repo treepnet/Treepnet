@@ -15,6 +15,7 @@ import 'package:treepnet/app/app.dart';
 import 'package:treepnet/app/features/app_features.dart';
 import 'package:treepnet/feed/new_feed/post_pin_card.dart';
 import 'package:treepnet/l10n/l10n.dart';
+import 'package:treepnet/map/geo_regions.dart';
 import 'package:treepnet/map/globe_view.dart';
 import 'package:treepnet/search/search.dart';
 import 'package:treepnet/timeline/timeline.dart';
@@ -74,6 +75,9 @@ void main() {
 
   setUpAll(() async {
     await initializeDateFormatting();
+    // A tap on a pin finds its region: loaded as the app has them at start
+    // (not left to a globe, whose load would wait on a test's fake clock).
+    await GeoRegions.instance.load();
     registerFallbackValue(PostOrder.trending);
   });
 
@@ -126,6 +130,17 @@ void main() {
           name: AppRoutes.userProfile.name,
           builder: (context, state) =>
               Text('profile of ${state.pathParameters['user_id']}'),
+        ),
+        GoRoute(
+          path: AppRoutes.locationPosts.route,
+          name: AppRoutes.locationPosts.name,
+          builder: (context, state) {
+            final q = state.uri.queryParameters;
+            return Text(
+              'place of ${q['userId']}: ${q['scope']} ${q['lat']},${q['lng']} '
+              '${q['iso']} ${q['place']}',
+            );
+          },
         ),
       ],
     );
@@ -324,6 +339,60 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('pinCardAuthor')));
     await tester.pumpAndSettle();
     expect(find.text('profile of user-istanbul'), findsOneWidget);
+    await end(tester);
+  });
+
+  testWidgets("a tap on a pin opens the place, as on Home's globe: the posts "
+      'there of whose it is', (tester) async {
+    when(() => posts.trendsGlobe()).thenAnswer(
+      (_) async => TrendsGlobe(
+        regions: const {},
+        pins: [
+          // Two people's posts on one spot: the most popular's author.
+          (
+            postId: 'top',
+            userId: 'user-top',
+            lat: 41.31,
+            lng: 69.24,
+            name: 'Tashkent',
+            thumb: 'https://p/top.jpg',
+            photos: 1,
+          ),
+          _pin('second', 41.31, 69.24),
+          // No photo over it: its pin opens all the same.
+          _pin('bukhara', 39.77, 64.42, photo: false),
+        ],
+      ),
+    );
+    await pump(tester);
+    final globe = tester.widget<GlobeView>(find.byType(GlobeView));
+    Future<void> tapPin(double lat, double lng) async {
+      final at = globe.controller!.pinAt((lat: lat, lng: lng))!;
+      await tester.tapAt(tester.getTopLeft(find.byType(GlobeView)) + at);
+      // The globe keeps drawing: a fixed time, not settled.
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    await tapPin(41.31, 69.24);
+    expect(
+      find.text('place of user-top: point 41.31,69.24 UZ-TK Tashkent'),
+      findsOneWidget,
+    );
+    // Its photo is not grown.
+    expect(find.byType(PostPinCard), findsNothing);
+
+    // Back on the globe.
+    Navigator.of(tester.element(find.textContaining('place of'))).pop();
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tapPin(39.77, 64.42);
+    expect(
+      find.textContaining('place of user-bukhara: point 39.77,64.42'),
+      findsOneWidget,
+    );
     await end(tester);
   });
 

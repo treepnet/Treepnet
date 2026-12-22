@@ -14,6 +14,7 @@ import 'package:treepnet/feed/new_feed/pin_card_place.dart';
 import 'package:treepnet/feed/new_feed/post_pin_card.dart';
 import 'package:treepnet/feed/post/post.dart';
 import 'package:treepnet/map/globe_view.dart';
+import 'package:treepnet/map/view/location_posts_page.dart';
 import 'package:treepnet/navigation/tab_reselect.dart';
 import 'package:treepnet/navigation/view/nav_bar_inset.dart';
 import 'package:user_repository/user_repository.dart';
@@ -287,6 +288,33 @@ class _TrendsGlobeViewState extends State<TrendsGlobeView>
     WidgetsBinding.instance.addPostFrameCallback((_) => shown.heart.dispose());
   }
 
+  /// A tap on a pin, as on Home's globe and the profile's: the posts there
+  /// of whose it is (where several people's share the spot, the most
+  /// popular post's).
+  void _openPlace(TravelMapTarget target) {
+    if (_big) return;
+    final point = target.point;
+    if (point == null) return;
+    final key = GlobeController.pinKeyOf((lat: point.lat, lng: point.lng));
+    final pin = _globeData.pins
+        .where((p) => GlobeController.pinKeyOf((lat: p.lat, lng: p.lng)) == key)
+        .firstOrNull;
+    if (pin == null) return;
+    final lang = Localizations.localeOf(context).languageCode;
+    LocationPostsPage.push(
+      context,
+      userId: pin.userId,
+      regionIso: target.region.iso,
+      regionName: target.region.localizedDisplayName(lang),
+      // The author's own name for the spot; their words, as on the profile.
+      placeName: point.name,
+      countryName: target.region.localizedCountryName(lang),
+      scope: LocationPostsScope.point,
+      lat: point.lat,
+      lng: point.lng,
+    );
+  }
+
   void _openAuthor(PostBlock block) {
     final id = block.author.id;
     if (id.isEmpty) return;
@@ -337,6 +365,7 @@ class _TrendsGlobeViewState extends State<TrendsGlobeView>
                 points: _globeData.points,
                 viewerId: context.read<AppBloc>().state.user.id,
                 claimTap: _claimTap,
+                onTargetTap: _openPlace,
                 // Its buttons are drawn over the photos (below).
                 showButtons: false,
                 borderRadius: 0,
