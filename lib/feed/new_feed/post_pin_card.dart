@@ -15,7 +15,8 @@ import 'package:treepnet/feed/post/widgets/post_popup_dialog.dart'
 /// counts, share, save) on the switch's grey. [grown] (0 on the pin, 1
 /// across the globe) takes it to the profile grid's long-press card's size,
 /// the buttons coming in under a lone photo; once [big], the full photo and
-/// the video playing.
+/// the video playing. A post of several photos says so on its small card
+/// (the grids' layers mark), and grown, they swipe, with dots for which.
 class PostPinCard extends StatelessWidget {
   const PostPinCard({
     required this.block,
@@ -151,6 +152,8 @@ class PostPinCard extends StatelessWidget {
     final icon = lerpDouble(18, 28, t)!;
     final countSize = lerpDouble(12, 15, t)!;
     final video = block.firstMedia is VideoMedia;
+    // Several photos: all of them, grown (a video first keeps its player).
+    final several = block.media.length > 1 && !video;
     return DecoratedBox(
       position: DecorationPosition.foreground,
       decoration: BoxDecoration(
@@ -185,7 +188,13 @@ class PostPinCard extends StatelessWidget {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      if (big)
+                      if (big && several)
+                        _Photos(
+                          block: block,
+                          smallDecodeWidth: _smallDecodeWidth,
+                          dots: t.clamp(0.0, 1.0),
+                        )
+                      else if (big)
                         // The full photo, over the small one while it comes.
                         BlurHashImageThumbnail(
                           id: block.id,
@@ -201,6 +210,18 @@ class PostPinCard extends StatelessWidget {
                           decodeWidth: _smallDecodeWidth,
                           url: block.firstMediaThumbUrl ?? '',
                           blurHash: block.firstMedia?.blurHash,
+                        ),
+                      if (!big && several)
+                        Positioned(
+                          top: photoOnly ? 3 : 6,
+                          right: photoOnly ? 3 : 6,
+                          child: Icon(
+                            Icons.layers,
+                            key: const ValueKey('pinCardSeveral'),
+                            size: photoOnly ? 14 : 18,
+                            color: AppColors.white,
+                            shadows: const [Shadow(blurRadius: 2)],
+                          ),
                         ),
                       if (big && video && playVideo)
                         InlineVideo(
@@ -298,6 +319,137 @@ class PostPinCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A grown card's photos, a post of several: swiped one by one, the first
+/// as the card had it (the grow unchanged), dots over the bottom for which.
+/// Made as the card grows, gone as it shrinks: it is the first again next
+/// time.
+class _Photos extends StatefulWidget {
+  const _Photos({
+    required this.block,
+    required this.smallDecodeWidth,
+    required this.dots,
+  });
+
+  final PostBlock block;
+
+  /// How wide the card's small photo is decoded (the first's preview).
+  final int smallDecodeWidth;
+
+  /// How far in the dots are (with the card's growing).
+  final double dots;
+
+  @override
+  State<_Photos> createState() => _PhotosState();
+}
+
+class _PhotosState extends State<_Photos> {
+  final _page = ValueNotifier<int>(0);
+
+  @override
+  void dispose() {
+    _page.dispose();
+    super.dispose();
+  }
+
+  Widget _photo(int index) {
+    final block = widget.block;
+    if (index == 0) {
+      // The full photo, over the small one while it comes.
+      return BlurHashImageThumbnail(
+        id: block.id,
+        decodeWidth: 1080,
+        url: block.firstMediaUrl ?? '',
+        previewUrl: block.firstMediaThumbUrl,
+        previewAlsoAt: widget.smallDecodeWidth,
+        blurHash: block.firstMedia?.blurHash,
+      );
+    }
+    final media = block.media[index];
+    // A video among them: its first frame (no player here).
+    final url = media is VideoMedia ? media.firstFrameUrl : media.url;
+    final thumb = media is ImageMedia ? media.thumbUrl : null;
+    return BlurHashImageThumbnail(
+      id: media.id,
+      decodeWidth: 1080,
+      url: url,
+      previewUrl: thumb == null || thumb.isEmpty ? null : thumb,
+      blurHash: media.blurHash,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final count = widget.block.media.length;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        PageView.builder(
+          key: const ValueKey('pinCardPhotos'),
+          itemCount: count,
+          onPageChanged: (page) => _page.value = page,
+          itemBuilder: (context, index) => _photo(index),
+        ),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: AppSpacing.sm,
+          child: IgnorePointer(
+            child: Opacity(
+              opacity: widget.dots,
+              child: Center(
+                child: ValueListenableBuilder<int>(
+                  valueListenable: _page,
+                  builder: (context, page, _) =>
+                      _Dots(count: count, active: page),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Which of a post's photos is shown: a dot each, the shown one bigger and
+/// white, on a faint shade so they read over any photo.
+class _Dots extends StatelessWidget {
+  const _Dots({required this.count, required this.active});
+
+  final int count;
+  final int active;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    key: const ValueKey('pinCardDots'),
+    decoration: BoxDecoration(
+      color: const Color(0x4D000000),
+      borderRadius: BorderRadius.circular(10),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < count; i++)
+            Container(
+              key: i == active ? const ValueKey('pinCardDotActive') : null,
+              margin: const EdgeInsets.symmetric(horizontal: 2.5),
+              width: i == active ? 7 : 5.5,
+              height: i == active ? 7 : 5.5,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: i == active
+                    ? AppColors.white
+                    : AppColors.white.withValues(alpha: 0.5),
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
 }
 
 /// Whose a grown card's post is: their avatar and name over the top of the
