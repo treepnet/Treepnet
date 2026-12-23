@@ -15,10 +15,12 @@ import 'package:treepnet/app/app.dart';
 import 'package:treepnet/app/features/app_features.dart';
 import 'package:treepnet/feed/bloc/feed_bloc.dart';
 import 'package:treepnet/feed/new_feed/post_pin_card.dart';
+import 'package:treepnet/feed/widgets/feed_top_bar.dart';
 import 'package:treepnet/l10n/l10n.dart';
 import 'package:treepnet/map/geo_regions.dart';
 import 'package:treepnet/map/globe_view.dart';
 import 'package:treepnet/navigation/tab_reselect.dart';
+import 'package:treepnet/navigation/view/top_bar_buttons.dart';
 import 'package:treepnet/search/search.dart';
 import 'package:treepnet/timeline/timeline.dart';
 import 'package:user_repository/user_repository.dart';
@@ -357,50 +359,11 @@ void main() {
     await end(tester);
   });
 
-  testWidgets("a white Post pill above the bar, as the story tray's Share; "
-      'gone while a post is grown', (tester) async {
-    when(() => posts.trendsGlobe()).thenAnswer(
-      (_) async => TrendsGlobe(
-        regions: const {},
-        pins: [_pin('istanbul', 41.01, 28.97)],
-      ),
-    );
-    when(() => posts.getPostBy(id: 'istanbul')).thenAnswer(
-      (_) async => Post(
-        id: 'istanbul',
-        createdAt: DateTime(2026),
-        author: const User(id: 'user-istanbul', username: 'traveller'),
-        caption: 'Istanbul',
-        media: const [ImageMedia(id: 'm', url: 'https://p/istanbul.jpg')],
-      ),
-    );
+  testWidgets('no Post pill over the globe (the + is at the top, as on '
+      'Home)', (tester) async {
     await pump(tester);
-    final pill = find.byKey(const ValueKey('trendsPostPill'));
-    expect(
-      find.descendant(of: pill, matching: find.text('Post')),
-      findsOneWidget,
-    );
-    // In the middle, just above the bottom (no bar here).
-    final rect = tester.getRect(pill);
-    expect(rect.center.dx, closeTo(220, 0.5));
-    expect(rect.bottom, closeTo(560 - 16, 0.5));
-    double shown() => tester
-        .widget<Opacity>(
-          find.ancestor(of: pill, matching: find.byType(Opacity)).first,
-        )
-        .opacity;
-    expect(shown(), 1);
-
-    await tester.tapAt(tester.getCenter(_photoOf('istanbul')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(find.byType(PostPinCard), findsOneWidget);
-    expect(shown(), 0);
-
-    await tester.tapAt(const Offset(6, 6));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(shown(), 1);
+    expect(find.byKey(const ValueKey('trendsPostPill')), findsNothing);
+    expect(find.byType(WhitePillButton), findsNothing);
     await end(tester);
   });
 
@@ -642,6 +605,10 @@ void main() {
           order: any(named: 'order'),
         ),
       ).thenAnswer((_) => Completer<List<Post>>().future);
+      // Home's bar on top: its bell's count.
+      when(
+        () => users.unreadNotificationsCount(userId: any(named: 'userId')),
+      ).thenAnswer((_) => Stream.value(0));
     });
 
     Future<void> pumpPage(WidgetTester tester) async {
@@ -667,11 +634,25 @@ void main() {
         "the old Trends' posts never asked for", (tester) async {
       await pumpPage(tester);
       expect(find.byType(TrendsGlobeView), findsOneWidget);
-      // The search field over it, as Trends had it before its tabs.
+      // Home's bar on top, as it is there: the +, the app's name, the bell
+      // and chat; no tabs and no feed switch.
+      final bar = tester.widget<FeedTopBar>(find.byType(FeedTopBar));
+      expect(bar.showStories, isFalse);
+      expect(bar.onFeedModeChanged, isNull);
+      expect(find.text('Treepnet'), findsOneWidget);
+      expect(find.byType(CreatePostButton), findsOneWidget);
+      expect(find.byType(ChatButton), findsOneWidget);
+      expect(find.byType(FeedModeSwitch), findsNothing);
+      // The search field under it, over the globe.
       final field = tester.widget<SearchInputField>(
         find.byType(SearchInputField),
       );
       expect(field.readOnly, isTrue);
+      final barBox = tester.getRect(find.byType(FeedTopBar));
+      final fieldBox = tester.getRect(find.byType(SearchInputField));
+      final globeBox = tester.getRect(find.byType(TrendsGlobeView));
+      expect(fieldBox.top, greaterThanOrEqualTo(barBox.bottom));
+      expect(globeBox.top, greaterThanOrEqualTo(fieldBox.bottom));
       expect(find.byType(TimelineSearchButton), findsNothing);
       expect(find.byType(TrendsTopBar), findsNothing);
       verify(() => posts.trendsGlobe()).called(1);

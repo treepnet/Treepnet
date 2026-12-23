@@ -1,5 +1,6 @@
 import 'package:app_ui/app_ui.dart';
 import 'package:flutter/material.dart';
+import 'package:treepnet/feed/widgets/feed_top_bar.dart';
 import 'package:treepnet/feed/widgets/top_bar_tab.dart';
 import 'package:treepnet/l10n/l10n.dart';
 import 'package:treepnet/search/search.dart';
@@ -65,24 +66,30 @@ class TrendsTopBar extends StatelessWidget {
   }
 }
 
-/// The header of Trends as one globe ([TrendsGlobeView]): the search
-/// field, as Trends had it before its tabs; a tap on it opens the search.
+/// The header of Trends as one globe ([TrendsGlobeView]): Home's bar as it
+/// is there — the + on the left, the app's name in the middle, the bell and
+/// chat on the right — and under it the search field; a tap on it opens the
+/// search.
 class TrendsGlobeTopBar extends StatelessWidget {
   const TrendsGlobeTopBar({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return const SafeArea(
-      bottom: false,
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          AppSpacing.lg,
-          AppSpacing.sm,
-          AppSpacing.lg,
-          AppSpacing.sm,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // No tabs (Trends has no stories) and no feed switch (it is Home's).
+        FeedTopBar(currentTab: 0, onTabChanged: (_) {}, showStories: false),
+        const Padding(
+          padding: EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.sm,
+            AppSpacing.lg,
+            AppSpacing.sm,
+          ),
+          child: SearchInputField(active: true, readOnly: true),
         ),
-        child: SearchInputField(active: true, readOnly: true),
-      ),
+      ],
     );
   }
 }

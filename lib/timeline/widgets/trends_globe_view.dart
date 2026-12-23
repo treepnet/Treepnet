@@ -14,13 +14,10 @@ import 'package:treepnet/feed/new_feed/pin_card_delete.dart';
 import 'package:treepnet/feed/new_feed/pin_card_place.dart';
 import 'package:treepnet/feed/new_feed/post_pin_card.dart';
 import 'package:treepnet/feed/post/post.dart';
-import 'package:treepnet/l10n/l10n.dart';
 import 'package:treepnet/map/globe_view.dart';
 import 'package:treepnet/map/view/location_posts_page.dart';
 import 'package:treepnet/navigation/tab_reselect.dart';
-import 'package:treepnet/navigation/view/bottom_nav_bar.dart';
 import 'package:treepnet/navigation/view/nav_bar_inset.dart';
-import 'package:treepnet/navigation/view/top_bar_buttons.dart';
 import 'package:user_repository/user_repository.dart';
 
 /// Trends as one globe: every post the user may see that has a spot, each
@@ -452,31 +449,6 @@ class _TrendsGlobeViewState extends State<TrendsGlobeView>
                   );
                 },
                 child: GlobeButtons(controller: _globe),
-              ),
-            ),
-            // A new post, from here too: the white pill above the bar, as the
-            // story tray's Share; gone, as the buttons, while a post is
-            // grown.
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: below + AppSpacing.lg,
-              child: Center(
-                child: AnimatedBuilder(
-                  animation: _growCurve,
-                  builder: (context, child) {
-                    final t = _growCurve.value.clamp(0.0, 1.0);
-                    return IgnorePointer(
-                      ignoring: t > 0,
-                      child: Opacity(opacity: 1 - t, child: child),
-                    );
-                  },
-                  child: WhitePillButton(
-                    key: const ValueKey('trendsPostPill'),
-                    label: context.l10n.postText,
-                    onTap: () => BottomNavBar.openCreate(context),
-                  ),
-                ),
               ),
             ),
             if (!_loaded)

@@ -20,9 +20,7 @@ import 'package:powersync_repository/powersync_repository.dart'
 import 'package:shared/shared.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:sliver_tools/sliver_tools.dart';
-import 'package:treepnet/navigation/view/bottom_nav_bar.dart';
 import 'package:treepnet/navigation/view/nav_bar_inset.dart';
-import 'package:treepnet/navigation/view/top_bar_buttons.dart';
 
 class TimelinePage extends StatelessWidget {
   const TimelinePage({super.key});
@@ -194,44 +192,20 @@ class _TimelineViewState extends State<TimelineView>
                 TrendsTopBar(currentTab: tab, onTabChanged: _goTo),
           ),
           Expanded(
-            child: Stack(
+            // A swipe left or right goes from one tab to the other, as on
+            // the feed (a drag on a globe turns the globe). Both kept: back
+            // on a tab, it is where it was left.
+            child: PageView(
+              controller: _pages,
+              onPageChanged: _showTab,
               children: [
-                // The tabs leave room above the bar for the Post pill too: a
-                // post's arrows and the grid's last row stay clear of it.
-                NavBarInset(
-                  height: NavBarInset.of(context) + _postPillRoom,
-                  // A swipe left or right goes from one tab to the other, as
-                  // on the feed (a drag on a globe turns the globe). Both
-                  // kept: back on a tab, it is where it was left.
-                  child: PageView(
-                    controller: _pages,
-                    onPageChanged: _showTab,
-                    children: [
-                      FeedKeepAliveTab(
-                        child: TimelineMapsView(
-                          scrollController: _mapsScroll,
-                          onScreen: _mapsShown,
-                        ),
-                      ),
-                      FeedKeepAliveTab(child: _grid(context, hasMore: hasMore)),
-                    ],
+                FeedKeepAliveTab(
+                  child: TimelineMapsView(
+                    scrollController: _mapsScroll,
+                    onScreen: _mapsShown,
                   ),
                 ),
-                // A new post, from here too: the white pill above the bar,
-                // as the story tray's Share.
-                Align(
-                  alignment: Alignment.bottomCenter,
-                  child: Padding(
-                    padding: EdgeInsets.only(
-                      bottom: AppSpacing.lg + NavBarInset.of(context),
-                    ),
-                    child: WhitePillButton(
-                      key: const ValueKey('trendsPostPill'),
-                      label: context.l10n.postText,
-                      onTap: () => BottomNavBar.openCreate(context),
-                    ),
-                  ),
-                ),
+                FeedKeepAliveTab(child: _grid(context, hasMore: hasMore)),
               ],
             ),
           ),
@@ -239,10 +213,6 @@ class _TimelineViewState extends State<TimelineView>
       ),
     );
   }
-
-  /// The room the Post pill takes above the bar, with a gap over it.
-  static const double _postPillRoom =
-      AppSpacing.lg + WhitePillButton.height + AppSpacing.sm;
 
   /// The Posts tab: Trends' grid.
   Widget _grid(BuildContext context, {required bool hasMore}) {
