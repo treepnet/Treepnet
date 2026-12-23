@@ -1,6 +1,6 @@
 import React from 'react';
 import {
-  Bookmark, Eye, Gift, Heart, Image as ImageIcon, MessageCircle, UserCheck, UserPlus, Users, Zap,
+  Gift, Heart, Image as ImageIcon, MapPinned, MapPinPlus, MessageCircle, Plane, UserCheck, UserPlus, Users,
 } from 'lucide-react';
 import {
   Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis,
@@ -93,7 +93,7 @@ export const OverviewView: React.FC<{ onNavigate: (t: TabType) => void }> = ({ o
               { label: t.kpi.wau, v: d.snapshot.wau, hint: t.kpi.wauHint },
               { label: t.kpi.mau, v: d.snapshot.mau, hint: t.kpi.mauHint },
               { label: t.common.posts, v: d.snapshot.totals.posts },
-              { label: t.kpi.storiesTotal, v: d.snapshot.totals.stories },
+              { label: t.kpi.wishlistsTotal, v: d.snapshot.totals.wishlists },
               { label: t.common.likes, v: d.snapshot.totals.likes },
               { label: t.kpi.invites, v: d.snapshot.totals.referrals },
             ].map((x) => (
@@ -110,13 +110,13 @@ export const OverviewView: React.FC<{ onNavigate: (t: TabType) => void }> = ({ o
         <StatCard title={t.kpi.newUsers} value={tt.signup.value} metric={tt.signup} icon={UserPlus} accent="sky" />
         <StatCard title={t.kpi.activeUsers} value={tt.active.value} metric={tt.active} icon={Users} accent="emerald" hint={t.kpi.activeHint} />
         <StatCard title={t.kpi.posts} value={tt.post.value} metric={tt.post} icon={ImageIcon} accent="violet" />
-        <StatCard title={t.kpi.stories} value={tt.story.value} metric={tt.story} icon={Zap} accent="amber" />
+        <StatCard title={t.kpi.wishes} value={tt.wish.value} metric={tt.wish} icon={MapPinPlus} accent="amber" />
         <StatCard title={t.kpi.likes} value={tt.like.value} metric={tt.like} icon={Heart} accent="rose" />
         <StatCard title={t.kpi.comments} value={tt.comment.value} metric={tt.comment} icon={MessageCircle} />
         <StatCard title={t.kpi.follows} value={tt.follow.value} metric={tt.follow} icon={UserCheck} />
         <StatCard title={t.kpi.invites} value={tt.referral.value} metric={tt.referral} icon={Gift} />
-        <StatCard title={t.kpi.saves} value={tt.save.value} metric={tt.save} icon={Bookmark} />
-        <StatCard title={t.kpi.storyViews} value={tt.storyview.value} metric={tt.storyview} icon={Eye} />
+        <StatCard title={t.kpi.wishers} value={tt.wishers.value} metric={tt.wishers} icon={Plane} hint={t.kpi.wishersHint} />
+        <StatCard title={t.kpi.wishedPosts} value={d.wishlists.posts.value} metric={d.wishlists.posts} icon={MapPinned} hint={t.kpi.wishedPostsHint} />
       </div>
 
       <TrendChart />

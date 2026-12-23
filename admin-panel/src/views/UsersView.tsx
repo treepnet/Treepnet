@@ -7,7 +7,7 @@ import { BarRow, Card, Empty, PageHeader, StatCard, Td, Th, useChartColors } fro
 import { fmtAgo, fmtDate, fmtDay, fmtNum } from '../lib/format';
 import type { UserRow } from '../lib/api';
 
-type SortKey = 'username' | 'signupAt' | 'lastSeenAt' | 'posts' | 'stories' | 'followers' | 'following' | 'invited' | 'regions';
+type SortKey = 'username' | 'signupAt' | 'lastSeenAt' | 'posts' | 'wishlists' | 'followers' | 'following' | 'invited' | 'regions';
 const PAGE = 25;
 
 function downloadCsv(name: string, rows: (string | number)[][]) {
@@ -87,10 +87,10 @@ const UsersTable: React.FC = () => {
 
   const exportCsv = () =>
     downloadCsv(`treepnet_users_${new Date().toISOString().slice(0, 10)}.csv`, [
-      ['username', 'signup_at', 'signup_estimated', 'last_seen_at', 'status', 'online', 'posts', 'stories', 'followers', 'following', 'invited', 'regions', 'private', 'birth_year'],
+      ['username', 'signup_at', 'signup_estimated', 'last_seen_at', 'status', 'online', 'posts', 'wishlists', 'followers', 'following', 'invited', 'regions', 'private', 'birth_year'],
       ...rows.map((u) => [
         u.username, u.signupAt ?? '', u.signupEstimated ? 'yes' : 'no', u.lastSeenAt ?? '', u.status, u.online ? 'yes' : 'no',
-        u.posts, u.stories, u.followers, u.following, u.invited, u.regions, u.isPrivate ? 'yes' : 'no', u.birthYear ?? '',
+        u.posts, u.wishlists, u.followers, u.following, u.invited, u.regions, u.isPrivate ? 'yes' : 'no', u.birthYear ?? '',
       ]),
     ]);
 
@@ -152,7 +152,7 @@ const UsersTable: React.FC = () => {
                   {head('signupAt', t.users.colSignup)}
                   {head('lastSeenAt', t.users.colLastSeen)}
                   {head('posts', t.users.colPosts, true)}
-                  {head('stories', t.users.colStories, true)}
+                  {head('wishlists', t.users.colWishlist, true)}
                   {head('followers', t.users.colFollowers, true)}
                   {head('following', t.users.colFollowing, true)}
                   {head('invited', t.users.colInvited, true)}
@@ -178,7 +178,7 @@ const UsersTable: React.FC = () => {
                       <span className="text-zinc-500">{fmtAgo(u.lastSeenAt, lang)}</span>
                     </Td>
                     <Td right>{u.posts}</Td>
-                    <Td right>{u.stories}</Td>
+                    <Td right>{u.wishlists}</Td>
                     <Td right>{u.followers}</Td>
                     <Td right>{u.following}</Td>
                     <Td right>{u.invited}</Td>

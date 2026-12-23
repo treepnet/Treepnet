@@ -1,6 +1,6 @@
 import React from 'react';
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { Bell, Bookmark, Heart, MessageCircle, Reply, UserCheck } from 'lucide-react';
+import { Bell, Heart, MapPinPlus, MessageCircle, Reply, UserCheck } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useDashboard } from '../context/DataContext';
 import { BarRow, Card, Empty, PageHeader, StatCard, useChartColors } from '../components/ui';
@@ -30,7 +30,7 @@ export const EngagementView: React.FC = () => {
           sub={`${pct(e.replies, tt.comment.value)}% · ${t.scope.period}`}
         />
         <StatCard title={t.kpi.follows} value={tt.follow.value} metric={tt.follow} icon={UserCheck} accent="emerald" />
-        <StatCard title={t.kpi.saves} value={tt.save.value} metric={tt.save} icon={Bookmark} />
+        <StatCard title={t.kpi.wishes} value={tt.wish.value} metric={tt.wish} icon={MapPinPlus} accent="amber" />
         <StatCard
           title={t.engagement.engagementRate}
           value={`${pct(tt.engagers, tt.active.value)}%`}
@@ -46,7 +46,7 @@ export const EngagementView: React.FC = () => {
       </div>
 
       <Card title={t.engagement.chart} scope="period">
-        {tt.like.value + tt.comment.value + tt.follow.value === 0 ? (
+        {tt.like.value + tt.comment.value + tt.follow.value + tt.wish.value === 0 ? (
           <Empty />
         ) : (
           <div className="h-60">
@@ -60,6 +60,7 @@ export const EngagementView: React.FC = () => {
                 <Line type="monotone" dataKey="likes" name={t.common.likes} stroke={c.rose} strokeWidth={2} dot={false} />
                 <Line type="monotone" dataKey="comments" name={t.common.comments} stroke={c.sky} strokeWidth={2} dot={false} />
                 <Line type="monotone" dataKey="follows" name={t.kpi.follows} stroke={c.emerald} strokeWidth={2} dot={false} />
+                <Line type="monotone" dataKey="wishlists" name={t.kpi.wishes} stroke={c.amber} strokeWidth={2} dot={false} />
               </LineChart>
             </ResponsiveContainer>
           </div>

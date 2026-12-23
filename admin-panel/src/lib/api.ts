@@ -32,29 +32,28 @@ export interface DashboardData {
     stickiness: number;
     totals: {
       posts: number;
-      stories: number;
-      activeStories: number;
-      highlights: number;
+      wishlists: number;
+      /** People with anything on their wishlist. */
+      wishers: number;
       likes: number;
       comments: number;
       follows: number;
       pendingFollows: number;
       referrals: number;
-      saves: number;
     };
   };
   totals: {
     signup: Metric;
     post: Metric;
-    story: Metric;
     like: Metric;
     comment: Metric;
     follow: Metric;
-    save: Metric;
+    /** Posts put on a wishlist. */
+    wish: Metric;
     referral: Metric;
-    storyview: Metric;
-    highlight: Metric;
     active: Metric;
+    /** People who put a post on their wishlist. */
+    wishers: Metric;
     creators: number;
     engagers: number;
   };
@@ -62,7 +61,7 @@ export interface DashboardData {
     date: string;
     signups: number;
     posts: number;
-    stories: number;
+    wishlists: number;
     likes: number;
     comments: number;
     follows: number;
@@ -85,8 +84,14 @@ export interface DashboardData {
   };
   content: {
     geoTaggedPct: number;
-    topPosts: { id: string; username: string; createdAt: string; place: string | null; likes: number; comments: number; saves: number }[];
+    topPosts: { id: string; username: string; createdAt: string; place: string | null; likes: number; comments: number; wishlists: number }[];
     topCreators: { username: string; posts: number; likes: number }[];
+  };
+  wishlists: {
+    /** Posts wished, each counted once. */
+    posts: Metric;
+    topPlaces: { country: string; wishes: number; people: number }[];
+    topPosts: { id: string; username: string; place: string | null; wishes: number }[];
   };
   engagement: {
     replies: number;
@@ -139,7 +144,7 @@ export interface UserRow {
   online: boolean;
   status: 'today' | 'week' | 'month' | 'dormant';
   posts: number;
-  stories: number;
+  wishlists: number;
   followers: number;
   following: number;
   invited: number;

@@ -101,7 +101,9 @@ async function resolvePeriod(params) {
   return { preset, from, to, days, prevFrom, prevTo, unit, today, fromTs: b.f, toTs: b.t, prevFromTs: b.pf };
 }
 
-// Actor events ("did something in the app"). $1/$2 bound the window.
+// Actor events ("did something in the app"). $1/$2 bound the window. Stories
+// and saves are no longer shown on the panel, but making one is still doing
+// something in the app, so they count towards "active".
 const ACTOR_EVENTS = `
   select 'signup'::text k, id u, signup_at ts from analytics.users where signup_at >= $1 and signup_at < $2
   union all select 'post', user_id, created_at from analytics.posts where created_at >= $1 and created_at < $2
@@ -110,6 +112,7 @@ const ACTOR_EVENTS = `
   union all select 'comment', user_id, created_at from analytics.comments where created_at >= $1 and created_at < $2
   union all select 'follow', subscriber_id, created_at from analytics.follows where created_at >= $1 and created_at < $2
   union all select 'save', user_id, created_at from analytics.saves where created_at >= $1 and created_at < $2
+  union all select 'wish', user_id, created_at from analytics.wishlists where created_at >= $1 and created_at < $2
   union all select 'open', user_id, minute from analytics.activity where minute >= $1 and minute < $2`;
 
 // --- dashboard sections ----------------------------------------------------------
@@ -118,21 +121,21 @@ async function periodTotals(p) {
   // Current window [fromTs, toTs) and the previous one [prevFromTs, fromTs).
   const r = await one(
     `with ev as (${ACTOR_EVENTS}
-       union all select 'referral', referrer_id, created_at from analytics.referrals where created_at >= $1 and created_at < $2
-       union all select 'storyview', null::uuid, created_at from analytics.story_view_events where created_at >= $1 and created_at < $2
-       union all select 'highlight', user_id, created_at from analytics.highlights where created_at >= $1 and created_at < $2)
+       union all select 'referral', referrer_id, created_at from analytics.referrals where created_at >= $1 and created_at < $2)
      select
-       ${['signup', 'post', 'story', 'like', 'comment', 'follow', 'save', 'referral', 'storyview', 'highlight']
+       ${['signup', 'post', 'like', 'comment', 'follow', 'wish', 'referral']
          .map((k) => `count(*) filter (where k='${k}' and ts >= $3) c_${k}, count(*) filter (where k='${k}' and ts < $3) p_${k}`)
          .join(',\n       ')},
-       count(distinct u) filter (where k not in ('referral','storyview','highlight') and ts >= $3) c_active,
-       count(distinct u) filter (where k not in ('referral','storyview','highlight') and ts < $3) p_active,
+       count(distinct u) filter (where k <> 'referral' and ts >= $3) c_active,
+       count(distinct u) filter (where k <> 'referral' and ts < $3) p_active,
+       count(distinct u) filter (where k = 'wish' and ts >= $3) c_wishers,
+       count(distinct u) filter (where k = 'wish' and ts < $3) p_wishers,
        count(distinct u) filter (where k = 'post' and ts >= $3) c_creators,
        count(distinct u) filter (where k in ('like','comment') and ts >= $3) c_engagers
      from ev`,
     [p.prevFromTs, p.toTs, p.fromTs]
   );
-  const keys = ['signup', 'post', 'story', 'like', 'comment', 'follow', 'save', 'referral', 'storyview', 'highlight', 'active'];
+  const keys = ['signup', 'post', 'like', 'comment', 'follow', 'wish', 'referral', 'active', 'wishers'];
   const out = {};
   for (const k of keys) out[k] = { value: n(r[`c_${k}`]), previous: n(r[`p_${k}`]) };
   out.creators = n(r.c_creators);
@@ -148,9 +151,8 @@ async function snapshot() {
        (select count(distinct user_id) from analytics.activity where minute >= date_trunc('minute', now()) - interval '2 minutes') online_now,
        (select count(distinct user_id) from analytics.activity where minute >= now() - interval '15 minutes') online_15m,
        (select min(minute) from analytics.activity) tracking_since,
-       (select count(*) from analytics.stories where is_active) active_stories,
-       (select count(*) from analytics.highlights) highlights,
-       (select count(*) from analytics.saves) saves,
+       (select count(*) from analytics.wishlists) wishlists,
+       (select count(distinct user_id) from analytics.wishlists) wishers,
        (select count(*) from analytics.follows where status = 'pending') pending_follows`
   );
   return {
@@ -164,15 +166,13 @@ async function snapshot() {
     stickiness: pct(n(a.dau), n(a.mau)),
     totals: {
       posts: n(k.total_posts),
-      stories: n(k.total_stories),
-      activeStories: n(s.active_stories),
-      highlights: n(s.highlights),
+      wishlists: n(s.wishlists),
+      wishers: n(s.wishers),
       likes: n(k.total_likes),
       comments: n(k.total_comments),
       follows: n(k.total_follows),
       pendingFollows: n(s.pending_follows),
       referrals: n(k.total_referrals),
-      saves: n(s.saves),
     },
   };
 }
@@ -187,7 +187,7 @@ async function series(p) {
        select ${bucket('ts')} b,
          count(*) filter (where k='signup') signups,
          count(*) filter (where k='post') posts,
-         count(*) filter (where k='story') stories,
+         count(*) filter (where k='wish') wishlists,
          count(*) filter (where k='like') likes,
          count(*) filter (where k='comment') comments,
          count(*) filter (where k='follow') follows,
@@ -201,7 +201,7 @@ async function series(p) {
          $4::date, interval '1 ${p.unit}')::date b
      )
      select to_char(bk.b, 'YYYY-MM-DD') d,
-       coalesce(g.signups,0) signups, coalesce(g.posts,0) posts, coalesce(g.stories,0) stories,
+       coalesce(g.signups,0) signups, coalesce(g.posts,0) posts, coalesce(g.wishlists,0) wishlists,
        coalesce(g.likes,0) likes, coalesce(g.comments,0) comments, coalesce(g.follows,0) follows,
        coalesce(g.active,0) active, coalesce(g.opened,0) opened,
        ${p.unit === 'day' ? 'da.dau' : 'null'} snapshot_dau
@@ -214,7 +214,7 @@ async function series(p) {
     date: r.d,
     signups: n(r.signups),
     posts: n(r.posts),
-    stories: n(r.stories),
+    wishlists: n(r.wishlists),
     likes: n(r.likes),
     comments: n(r.comments),
     follows: n(r.follows),
@@ -325,7 +325,7 @@ async function content(p) {
        select p.id, u.username, p.created_at, p.location_country, p.location_region, p.location_name,
               (select count(*) from analytics.likes l where l.post_id = p.id) likes,
               (select count(*) from analytics.comments c where c.post_id = p.id) comments,
-              (select count(*) from analytics.saves s where s.post_id = p.id) saves
+              (select count(*) from analytics.wishlists w where w.post_id = p.id) wishlists
        from analytics.posts p join analytics.users u on u.id = p.user_id
        where p.created_at >= $1 and p.created_at < $2
      ) x
@@ -353,9 +353,51 @@ async function content(p) {
       place: [r.location_name, r.location_region, r.location_country].filter(Boolean).join(', ') || null,
       likes: n(r.likes),
       comments: n(r.comments),
-      saves: n(r.saves),
+      wishlists: n(r.wishlists),
     })),
     topCreators: topCreators.map((r) => ({ username: r.username, posts: n(r.posts), likes: n(r.likes) })),
+  };
+}
+
+// Wishlists (048): someone else's post put on your globe, to go there. In the
+// window: how many posts were wished (and in the window before), and the
+// countries and the posts wished most. A wish taken off is gone from the
+// rows, as an unlike is.
+async function wishlists(p) {
+  const r = await one(
+    `select count(distinct post_id) filter (where created_at >= $3) c_posts,
+            count(distinct post_id) filter (where created_at < $3) p_posts
+     from analytics.wishlists where created_at >= $1 and created_at < $2`,
+    [p.prevFromTs, p.toTs, p.fromTs]
+  );
+  const places = await q(
+    `select po.location_country country, count(*) wishes, count(distinct w.user_id) people
+     from analytics.wishlists w join analytics.posts po on po.id = w.post_id
+     where w.created_at >= $1 and w.created_at < $2 and po.location_country is not null
+     group by 1 order by wishes desc, people desc, country limit 8`,
+    [p.fromTs, p.toTs]
+  );
+  const top = await q(
+    `select po.id, u.username, po.location_country, po.location_region, po.location_name,
+            count(*) wishes
+     from analytics.wishlists w
+     join analytics.posts po on po.id = w.post_id
+     join analytics.users u on u.id = po.user_id
+     where w.created_at >= $1 and w.created_at < $2
+     group by po.id, u.username, po.location_country, po.location_region, po.location_name
+     order by wishes desc, max(w.created_at) desc
+     limit 8`,
+    [p.fromTs, p.toTs]
+  );
+  return {
+    posts: { value: n(r.c_posts), previous: n(r.p_posts) },
+    topPlaces: places.map((x) => ({ country: x.country, wishes: n(x.wishes), people: n(x.people) })),
+    topPosts: top.map((x) => ({
+      id: x.id,
+      username: x.username,
+      place: [x.location_name, x.location_region, x.location_country].filter(Boolean).join(', ') || null,
+      wishes: n(x.wishes),
+    })),
   };
 }
 
@@ -510,9 +552,9 @@ async function recentSignups(p) {
 }
 
 async function buildDashboard(p) {
-  const [totals, snap, ser, sess, hours, aud, cont, eng, ref, geo, recent] = await Promise.all([
+  const [totals, snap, ser, sess, hours, aud, cont, wish, eng, ref, geo, recent] = await Promise.all([
     periodTotals(p), snapshot(), series(p), sessions(p), hourly(p), audience(),
-    content(p), engagement(p), referrals(p), geography(p), recentSignups(p),
+    content(p), wishlists(p), engagement(p), referrals(p), geography(p), recentSignups(p),
   ]);
   return {
     generatedAt: new Date().toISOString(),
@@ -528,6 +570,7 @@ async function buildDashboard(p) {
     hourly: hours,
     audience: aud,
     content: cont,
+    wishlists: wish,
     engagement: eng,
     referrals: ref,
     geography: geo,
@@ -540,7 +583,7 @@ async function buildUsers() {
     `select u.id, u.username, u.has_avatar, u.has_bio, u.is_private, u.birth_year, u.has_push_token,
             u.signup_at, u.signup_estimated, u.last_seen_at,
             (select count(*) from analytics.posts p where p.user_id = u.id) posts,
-            (select count(*) from analytics.stories s where s.user_id = u.id) stories,
+            (select count(*) from analytics.wishlists w where w.user_id = u.id) wishlists,
             (select count(*) from analytics.follows f where f.subscribed_to_id = u.id and f.status = 'accepted') followers,
             (select count(*) from analytics.follows f where f.subscriber_id = u.id and f.status = 'accepted') following,
             coalesce(rc.invited_count, 0) invited,
@@ -573,7 +616,7 @@ async function buildUsers() {
       online: !!r.online,
       status: status(r.last_seen_at),
       posts: n(r.posts),
-      stories: n(r.stories),
+      wishlists: n(r.wishlists),
       followers: n(r.followers),
       following: n(r.following),
       invited: n(r.invited),

@@ -1,17 +1,19 @@
 import React from 'react';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { Image as ImageIcon, MapPin, Users, Zap } from 'lucide-react';
+import { Image as ImageIcon, MapPin, MapPinPlus, Users } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useDashboard } from '../context/DataContext';
-import { Card, Empty, PageHeader, StatCard, Td, Th, useChartColors } from '../components/ui';
-import { fmtDate, fmtDay, fmtNum } from '../lib/format';
+import { BarRow, Card, Empty, PageHeader, StatCard, Td, Th, useChartColors } from '../components/ui';
+import { fmtDate, fmtDay, fmtNum, pct } from '../lib/format';
 
 export const ContentView: React.FC = () => {
   const { t, lang } = useLanguage();
   const d = useDashboard();
   const c = useChartColors();
   const tt = d.totals;
+  const w = d.wishlists;
   const rows = d.series.map((r) => ({ ...r, label: fmtDay(r.date, lang) }));
+  const maxWished = w.topPlaces[0]?.wishes ?? 0;
 
   return (
     <div className="space-y-5">
@@ -19,7 +21,7 @@ export const ContentView: React.FC = () => {
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard title={t.kpi.posts} value={tt.post.value} metric={tt.post} icon={ImageIcon} accent="violet" />
-        <StatCard title={t.kpi.stories} value={tt.story.value} metric={tt.story} icon={Zap} accent="amber" />
+        <StatCard title={t.kpi.wishes} value={tt.wish.value} metric={tt.wish} icon={MapPinPlus} accent="amber" />
         <StatCard
           title={t.content.creators}
           value={tt.creators}
@@ -28,15 +30,11 @@ export const ContentView: React.FC = () => {
           sub={`${t.content.perCreator}: ${tt.creators ? Math.round((tt.post.value / tt.creators) * 10) / 10 : 0}`}
         />
         <StatCard title={t.content.geoTagged} value={`${d.content.geoTaggedPct}%`} icon={MapPin} sub={t.scope.period} />
-        <StatCard title={t.kpi.highlights} value={tt.highlight.value} metric={tt.highlight} />
-        <StatCard title={t.content.activeStories} value={d.snapshot.totals.activeStories} sub={t.scope.now} accent="emerald" />
-        <StatCard title={t.content.highlightsTotal} value={d.snapshot.totals.highlights} sub={t.scope.allTime} />
-        <StatCard title={t.kpi.storyViews} value={tt.storyview.value} metric={tt.storyview} />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card title={t.content.chart} scope="period" className="lg:col-span-3">
-          {tt.post.value + tt.story.value === 0 ? (
+          {tt.post.value + tt.wish.value === 0 ? (
             <Empty />
           ) : (
             <div className="h-60">
@@ -48,7 +46,7 @@ export const ContentView: React.FC = () => {
                   <Tooltip {...c.tooltip} />
                   <Legend wrapperStyle={{ fontSize: 11 }} />
                   <Bar dataKey="posts" name={t.common.posts} fill={c.violet} radius={[3, 3, 0, 0]} maxBarSize={18} />
-                  <Bar dataKey="stories" name={t.kpi.stories} fill={c.amber} radius={[3, 3, 0, 0]} maxBarSize={18} />
+                  <Bar dataKey="wishlists" name={t.kpi.wishes} fill={c.amber} radius={[3, 3, 0, 0]} maxBarSize={18} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -70,7 +68,7 @@ export const ContentView: React.FC = () => {
                     <Th>{t.content.colDate}</Th>
                     <Th right>{t.common.likes}</Th>
                     <Th right>{t.common.comments}</Th>
-                    <Th right>{t.common.saves}</Th>
+                    <Th right>{t.common.wishlists}</Th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-zinc-100 dark:divide-white/[0.04]">
@@ -81,7 +79,7 @@ export const ContentView: React.FC = () => {
                       <Td className="text-zinc-500">{fmtDate(p.createdAt, lang)}</Td>
                       <Td right>{p.likes}</Td>
                       <Td right>{p.comments}</Td>
-                      <Td right>{p.saves}</Td>
+                      <Td right>{p.wishlists}</Td>
                     </tr>
                   ))}
                 </tbody>
@@ -101,6 +99,47 @@ export const ContentView: React.FC = () => {
                   </span>
                   <span className="shrink-0 font-mono tabular-nums text-zinc-500">
                     {fmtNum(x.posts)} {t.common.posts.toLowerCase()} · ♥ {fmtNum(x.likes)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card title={t.content.topWishedPlaces} scope="period">
+          {w.topPlaces.length === 0 ? (
+            <Empty />
+          ) : (
+            <div className="space-y-3">
+              {w.topPlaces.map((x) => (
+                <BarRow
+                  key={x.country}
+                  label={x.country}
+                  count={x.wishes}
+                  pct={pct(x.wishes, maxWished)}
+                  color="bg-amber-500"
+                  right={`${fmtNum(x.wishes)} · ${fmtNum(x.people)} ${t.content.wishPeople}`}
+                />
+              ))}
+            </div>
+          )}
+        </Card>
+        <Card title={t.content.topWishedPosts} scope="period">
+          {w.topPosts.length === 0 ? (
+            <Empty />
+          ) : (
+            <ul className="divide-y divide-zinc-100 dark:divide-white/[0.04]">
+              {w.topPosts.map((p) => (
+                <li key={p.id} className="flex items-center justify-between gap-3 py-2 text-xs">
+                  <div className="min-w-0">
+                    <div className="font-medium text-zinc-800 dark:text-zinc-200">@{p.username}</div>
+                    <div className="truncate text-zinc-500 dark:text-zinc-400">{p.place ?? '—'}</div>
+                  </div>
+                  <span className="inline-flex shrink-0 items-center gap-1 font-mono tabular-nums text-zinc-600 dark:text-zinc-400" title={t.kpi.wishes}>
+                    <MapPinPlus className="h-3 w-3 text-amber-500" />
+                    {fmtNum(p.wishes)}
                   </span>
                 </li>
               ))}
