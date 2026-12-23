@@ -52,7 +52,7 @@ dependencies:
     sdk: flutter
   form_fields:
     path: packages/form_fields
-  go_router: ^18.1.4
+  go_router: ^18.1.5
   hydrated_bloc: ^10.1.1
   insta_blocks:
     path: packages/insta_blocks
