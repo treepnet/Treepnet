@@ -434,11 +434,11 @@ class _TrendsGlobeViewState extends State<TrendsGlobeView>
                 onPointerCancel: _onCancel,
               ),
             ),
-            // +, − and back to the whole globe, over the photos; gone while
-            // a post is grown.
+            // +, − and back to the whole globe, over the photos, down by the
+            // bottom bar; gone while a post is grown.
             Positioned(
               right: GlobeButtons.inset,
-              bottom: below + GlobeButtons.inset,
+              bottom: GlobeButtons.bottomBy(below),
               child: AnimatedBuilder(
                 animation: _growCurve,
                 builder: (context, child) {

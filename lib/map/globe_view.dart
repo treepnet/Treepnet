@@ -16,6 +16,7 @@ import 'package:treepnet/map/geo_regions.dart';
 import 'package:treepnet/map/geo_point.dart';
 import 'package:treepnet/map/map_style.dart';
 import 'package:treepnet/map/world_levels.dart';
+import 'package:treepnet/navigation/view/nav_bar_inset.dart';
 
 /// The travel map drawn as a rotatable 3D globe.
 ///
@@ -1609,6 +1610,16 @@ class GlobeButtons extends StatelessWidget {
 
   /// The column's margin to the globe's right and bottom edges.
   static const double inset = 8;
+
+  /// The column's distance from the bottom of a globe whose lowest [barCover]
+  /// the floating bottom bar covers (up to the top of the bar's room, see
+  /// [NavBarInset]): down by the bar, its last button beside the capsule, on
+  /// the capsule's middle line. Wherever the bar is lifted to (over Android's
+  /// three system buttons), the column goes with it, never under the phone's
+  /// own buttons. No bar over it: [inset] above the globe's bottom.
+  static double bottomBy(double barCover) => barCover > 0
+      ? math.max(inset, barCover - NavBarInset.capsuleMiddle - size / 2)
+      : inset;
 
   @override
   Widget build(BuildContext context) {

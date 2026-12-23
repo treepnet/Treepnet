@@ -12,6 +12,7 @@ import 'package:treepnet/feed/post/video/video.dart';
 import 'package:treepnet/home/home.dart';
 import 'package:treepnet/l10n/l10n.dart';
 import 'package:treepnet/navigation/tab_reselect.dart';
+import 'package:treepnet/navigation/view/nav_bar_inset.dart';
 import 'package:go_router/go_router.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:user_repository/user_repository.dart';
@@ -58,6 +59,8 @@ class BottomNavBar extends StatelessWidget {
         padding: EdgeInsets.only(bottom: _aboveSystemButtons(context)),
         child: LayoutBuilder(
           builder: (context, constraints) => GlassTabBar.bottom(
+            barHeight: NavBarInset.capsuleHeight,
+            verticalPadding: NavBarInset.capsuleGap,
             // Only as wide as its tabs need: as far apart as the five were.
             horizontalPadding: sidePadding(
               constraints.maxWidth,
@@ -111,8 +114,8 @@ class BottomNavBar extends StatelessWidget {
 
   static const double _buttonBarMinHeight = 32;
 
-  /// GlassTabBar.bottom's default verticalPadding, below the capsule.
-  static const double _glassBottomGap = 20;
+  /// The glass's room below the capsule.
+  static const double _glassBottomGap = NavBarInset.capsuleGap;
 
   static const double _gapAboveButtons = 6;
 

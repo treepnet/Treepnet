@@ -67,8 +67,9 @@ class ProfilePhotoGlobe extends StatefulWidget {
   /// (PostsRepository.postPinsOf).
   final List<TravelPin> pins;
 
-  /// What covers the globe's area (see [GlobeView.padding]): the photos, the
-  /// grown card and the buttons stay in what is left.
+  /// What covers the globe's area (see [GlobeView.padding]): the photos and
+  /// the grown card stay in what is left. Its bottom is the floating bottom
+  /// bar's; the buttons go down by the bar ([GlobeButtons.bottomBy]).
   final EdgeInsets padding;
 
   /// A tap on a pin, while no post is grown.
@@ -780,12 +781,12 @@ class _ProfilePhotoGlobeState extends State<ProfilePhotoGlobe>
             onPointerCancel: _onPhotosCancel,
           ),
         ),
-        // +, − and back to the travels, where the globe draws its own (above
-        // what covers its bottom); gone while a post is grown.
+        // +, − and back to the travels, down by the bottom bar (what covers
+        // the globe's bottom); gone while a post is grown.
         Positioned(
           key: const ValueKey('globeButtons'),
           right: GlobeButtons.inset,
-          bottom: GlobeButtons.inset + widget.padding.bottom,
+          bottom: GlobeButtons.bottomBy(widget.padding.bottom),
           child: AnimatedBuilder(
             animation: _growCurve,
             builder: (context, child) {

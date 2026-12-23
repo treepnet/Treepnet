@@ -20,6 +20,7 @@ import 'package:treepnet/l10n/l10n.dart';
 import 'package:treepnet/map/geo_regions.dart';
 import 'package:treepnet/map/globe_view.dart';
 import 'package:treepnet/navigation/tab_reselect.dart';
+import 'package:treepnet/navigation/view/nav_bar_inset.dart';
 import 'package:treepnet/navigation/view/top_bar_buttons.dart';
 import 'package:treepnet/search/search.dart';
 import 'package:treepnet/timeline/timeline.dart';
@@ -125,19 +126,20 @@ void main() {
     ),
   );
 
-  /// The globe in a 440 x 560 box, a profile page beside it.
-  Future<void> pump(WidgetTester tester) async {
+  /// The globe in a 440 x 560 box, a profile page beside it; the bottom
+  /// [bar] of it under the floating bottom bar (none by default).
+  Future<void> pump(WidgetTester tester, {double bar = 0}) async {
     final router = GoRouter(
       routes: [
         GoRoute(
           path: '/',
-          builder: (context, state) => const Scaffold(
+          builder: (context, state) => Scaffold(
             body: Align(
               alignment: Alignment.topLeft,
               child: SizedBox(
                 width: 440,
                 height: 560,
-                child: TrendsGlobeView(),
+                child: NavBarInset(height: bar, child: const TrendsGlobeView()),
               ),
             ),
           ),
@@ -364,6 +366,15 @@ void main() {
     await pump(tester);
     expect(find.byKey(const ValueKey('trendsPostPill')), findsNothing);
     expect(find.byType(WhitePillButton), findsNothing);
+    await end(tester);
+  });
+
+  testWidgets('+, − and back down by the bottom bar: the last one on the '
+      "capsule's middle line, at the right", (tester) async {
+    await pump(tester, bar: 104);
+    final last = tester.getRect(find.byIcon(Icons.my_location));
+    expect(last.center.dy, 560 - 104 + NavBarInset.capsuleMiddle);
+    expect(last.right, 440 - GlobeButtons.inset);
     await end(tester);
   });
 

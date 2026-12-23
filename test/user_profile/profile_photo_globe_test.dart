@@ -15,6 +15,7 @@ import 'package:treepnet/feed/new_feed/post_pin_card.dart';
 import 'package:treepnet/l10n/l10n.dart';
 import 'package:treepnet/map/geo_regions.dart';
 import 'package:treepnet/map/globe_view.dart';
+import 'package:treepnet/navigation/view/nav_bar_inset.dart';
 import 'package:treepnet/user_profile/widgets/profile_photo_globe.dart';
 import 'package:user_repository/user_repository.dart';
 
@@ -467,8 +468,10 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
-  testWidgets("the globe's +, − and back buttons where its own were, over the "
-      'photos; gone while one is grown', (tester) async {
+  testWidgets("the globe's +, − and back buttons down by the bottom bar (what "
+      "covers the globe's bottom), over the photos; gone while one is grown", (
+    tester,
+  ) async {
     await pump(tester, globe(padding: const EdgeInsets.only(bottom: 85)));
     await face(tester);
     final view = tester.widget<GlobeView>(find.byType(GlobeView));
@@ -477,7 +480,12 @@ void main() {
     expect(view.faceTravels, isTrue);
     final buttons = tester.getRect(find.byType(GlobeButtons));
     expect(buttons.right, 440 - GlobeButtons.inset);
-    expect(buttons.bottom, 600 - GlobeButtons.inset - 85);
+    // The last one on the bar's capsule's middle line.
+    expect(
+      tester.getCenter(find.byIcon(Icons.my_location)).dy,
+      600 - 85 + NavBarInset.capsuleMiddle,
+    );
+    expect(buttons.bottom, 600 - GlobeButtons.bottomBy(85));
     // Drawn after the photos (over them).
     final stack = tester.widget<Stack>(
       find

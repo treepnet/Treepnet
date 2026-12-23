@@ -65,6 +65,16 @@ class NavBarInset extends InheritedWidget {
 
   final double height;
 
+  /// The bar's glass capsule: its height, and the room the glass keeps above
+  /// and below it (the bar is that room, the capsule and that room again,
+  /// lifted over Android's three system buttons when they are there).
+  static const double capsuleHeight = 64;
+  static const double capsuleGap = 20;
+
+  /// How far down from the top of the bar's room ([height]) the middle of
+  /// its capsule is, wherever the bar is lifted to.
+  static const double capsuleMiddle = capsuleGap + capsuleHeight / 2;
+
   static double of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<NavBarInset>()?.height ?? 0;
 
