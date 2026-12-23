@@ -9,13 +9,27 @@ final _wish = find.byKey(const Key('createKindWish'));
 
 /// Plus's bar over the gallery: Post | Wishlist (and Story while stories are
 /// on). Which of Post and Wishlist is chosen is what the picked photos
-/// become; the bar hides on the camera, its choice kept.
+/// become; the bar hides on the camera, its choice kept. Wishes of one's own
+/// are paused ([CreateSurface.ownWishes] false): switched on here to keep
+/// the flow checked, but for the test of the pause itself.
 void main() {
   late bool Function() isWish;
   late ValueChanged<bool> onCamera;
+  // As the app starts: before any test switches it.
+  final atStart = CreateSurface.ownWishes;
 
-  setUp(() => AppFeatures.off.value = const {AppFeature.stories});
-  tearDown(() => AppFeatures.off.value = const {});
+  test("wishes of one's own are paused as the app starts", () {
+    expect(atStart, isFalse);
+  });
+
+  setUp(() {
+    AppFeatures.off.value = const {AppFeature.stories};
+    CreateSurface.ownWishes = true;
+  });
+  tearDown(() {
+    AppFeatures.off.value = const {};
+    CreateSurface.ownWishes = false;
+  });
 
   Future<void> pump(WidgetTester tester) => tester.pumpWidget(
     AppFeaturesScope(
@@ -65,6 +79,25 @@ void main() {
 
     await tester.tap(_post);
     await tester.pump();
+    expect(isWish(), isFalse);
+  });
+
+  testWidgets('paused: no Wishlist (none with stories off), every pick a '
+      'post, though the wishlist itself is on', (tester) async {
+    CreateSurface.ownWishes = false;
+    await pump(tester);
+    expect(_post, findsNothing);
+    expect(_wish, findsNothing);
+    expect(CreateSurface.hasBar(), isFalse);
+    expect(isWish(), isFalse);
+    expect(AppFeatures.isOn(AppFeature.wishlist), isTrue);
+
+    // Stories on: Post | Story, no Wishlist.
+    AppFeatures.off.value = const {};
+    await tester.pump();
+    expect(find.text('Story'), findsOneWidget);
+    expect(_wish, findsNothing);
+    expect(CreateSurface.hasBar(), isTrue);
     expect(isWish(), isFalse);
   });
 

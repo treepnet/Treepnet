@@ -34,8 +34,9 @@ export 'package:treepnet/feed/new_feed/feed_globe_mode.dart';
 /// - The new feed ([FeedGlobeStyle.card]): the post's small card (as the
 ///   profile grid's long-press one) stands over its pin, its buttons
 ///   working, the globe turned to it (its country and city are under its
-///   author's name). The author's other posts stand round it as their small
-///   photos on their pins, as on Trends.
+///   author's name). A wish (`PostBlock.isWish`) stands on its wishlist pin,
+///   which never hides under the author's own. The author's other posts
+///   stand round it as their small photos on their pins, as on Trends.
 /// - Trends ([FeedGlobeStyle.photos]): every post of the author as its
 ///   small photo on its pin.
 ///
@@ -121,6 +122,11 @@ class _FeedPostGlobeState extends State<FeedPostGlobe>
   /// The post's spot, and the key the globe knows its pin by.
   ({double lat, double lng})? _spot;
   String? _spotKey;
+
+  /// A wish's pin, from the phone (the author's travel map has none: a wish
+  /// is no post of theirs), as the globe takes it; none for a post. The same
+  /// list each build, as [_points].
+  List<({double lat, double lng, String? name})> _wishPoints = const [];
 
   /// The author's other posts with a photo, one per spot, newest first
   /// (Trends shows them on their pins at the same time as this one).
@@ -289,11 +295,17 @@ class _FeedPostGlobeState extends State<FeedPostGlobe>
   /// Fetches the author's map ([fresh]: not the one kept from before) and
   /// shows it. A failed fetch is tried again a little later (the globe bare
   /// until then); so is one without this post's pin, while the post is new
-  /// (the map kept from before it, or the post not uploaded yet).
+  /// (the map kept from before it, or the post not uploaded yet). A wish's
+  /// pin is the phone's own.
   Future<void> _fetch({bool fresh = false}) async {
     final fetch = ++_fetches;
     final posts = context.read<PostsRepository>();
     final author = widget.block.author.id;
+    final wish = widget.block.isWish
+        ? posts
+              .wishPinOf(postId: widget.block.id)
+              .then<TravelPin?>((pin) => pin, onError: (Object _) => null)
+        : null;
     TravelMap? map;
     var failed = false;
     try {
@@ -303,9 +315,14 @@ class _FeedPostGlobeState extends State<FeedPostGlobe>
     } catch (_) {
       failed = true;
     }
+    final wishPin = await wish;
     if (!mounted || fetch != _fetches) return;
+    _wish = wishPin;
     final missing =
-        !failed && map != null && map.pinOf(widget.block.id) == null;
+        !failed &&
+        map != null &&
+        !widget.block.isWish &&
+        map.pinOf(widget.block.id) == null;
     if (failed) {
       // Nothing yet: the globe shows bare meanwhile. Shown already: it stays.
       if (!_loaded) setState(() => _show(null));
@@ -367,6 +384,9 @@ class _FeedPostGlobeState extends State<FeedPostGlobe>
     setState(() => _show(waiting.map));
   }
 
+  /// A wish's own pin ([_fetch]), kept for [_show].
+  TravelPin? _wish;
+
   /// Takes [map] in (null: none to show).
   void _show(TravelMap? map) {
     _loaded = true;
@@ -375,7 +395,11 @@ class _FeedPostGlobeState extends State<FeedPostGlobe>
     // No story pins while stories are switched off.
     final stories = AppFeatures.isOn(AppFeature.stories);
     _points = (stories ? map?.points : map?.postPoints) ?? const [];
-    final pin = map?.pinOf(widget.block.id);
+    final wish = widget.block.isWish ? _wish : null;
+    _wishPoints = wish == null
+        ? const []
+        : List.unmodifiable([(lat: wish.lat, lng: wish.lng, name: wish.name)]);
+    final pin = widget.block.isWish ? wish : map?.pinOf(widget.block.id);
     final spot = pin == null ? null : (lat: pin.lat, lng: pin.lng);
     _spot = spot;
     _spotKey = spot == null ? null : GlobeController.pinKeyOf(spot);
@@ -393,7 +417,10 @@ class _FeedPostGlobeState extends State<FeedPostGlobe>
                 case final key when spots.add(key))
               (pin: pin, key: key),
     ];
-    _followed = {?_spotKey, for (final other in _others) other.key};
+    _followed = {
+      if (!widget.block.isWish) ?_spotKey,
+      for (final other in _others) other.key,
+    };
   }
 
   /// Where the zoomed-out globe draws the post's pin, if it has one.
@@ -402,7 +429,12 @@ class _FeedPostGlobeState extends State<FeedPostGlobe>
     if (spot == null) return null;
     final withRegions = GeoRegions.instance.isLoaded;
     if (_drawnPin == null || withRegions != _drawnWithRegions) {
-      _drawnPin = GlobeView.zoomedOutPinOf(_points, spot);
+      // A wish's pin merges with none of the author's own (see
+      // [GlobeView.wishesApart]).
+      _drawnPin = GlobeView.zoomedOutPinOf(
+        widget.block.isWish ? _wishPoints : _points,
+        spot,
+      );
       _drawnWithRegions = withRegions;
     }
     return _drawnPin;
@@ -817,6 +849,11 @@ class _FeedPostGlobeState extends State<FeedPostGlobe>
               controller: _globe,
               visitedCounts: map?.regions ?? const {},
               points: _points,
+              // A wish's own pin, its card on it, never under the author's
+              // own; a tap on it grows the card, as one on its photo.
+              wishPoints: _wishPoints,
+              wishesApart: true,
+              onWishTap: widget.block.isWish ? (_) => _onPhotoTap() : null,
               viewerId: context.read<AppBloc>().state.user.id,
               initialCenter: _camera,
               // No pin for the post (none fetched): their travels, as on
@@ -909,7 +946,12 @@ class _FeedPostGlobeState extends State<FeedPostGlobe>
     final laidOut = _globe.isLaidOut;
     final drawn = laidOut ? _globe.pinsAt(_followed) : const <String, Offset>{};
     final spot = _spotKey;
-    final at = spot == null ? null : drawn[spot];
+    // A wish's card on its wishlist pin.
+    final at = spot == null
+        ? null
+        : widget.block.isWish
+        ? (laidOut ? _globe.wishPinsAt({spot})[spot] : null)
+        : drawn[spot];
     final Rect? small;
     // The new feed's card hangs from an arrow on its pin.
     Rect? arrow;

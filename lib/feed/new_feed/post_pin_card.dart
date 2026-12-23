@@ -41,6 +41,7 @@ class PostPinCard extends StatelessWidget {
     this.wishlist,
     this.showAuthor = false,
     this.onAuthorTap,
+    this.onMoreTap,
     this.posts,
     super.key,
   });
@@ -83,6 +84,10 @@ class PostPinCard extends StatelessWidget {
   /// where the posts are anyone's); a tap on it is [onAuthorTap].
   final bool showAuthor;
   final VoidCallback? onAuthorTap;
+
+  /// Grown: the post's menu ("…"), in the top right corner of its photo (the
+  /// owner's, on their wish on their profile's globe: delete); none without.
+  final VoidCallback? onMoreTap;
 
   /// The card holds several posts ([block] the one shown; a wishlist spot's,
   /// see [PinCardPosts]): grown, their photos in place of its own; small,
@@ -285,6 +290,28 @@ class PostPinCard extends StatelessWidget {
                             child: _Author(
                               author: block.author,
                               onTap: onAuthorTap,
+                            ),
+                          ),
+                        ),
+                      if (big && onMoreTap != null)
+                        Positioned(
+                          top: 0,
+                          right: 0,
+                          child: Opacity(
+                            opacity: t.clamp(0.0, 1.0),
+                            child: GestureDetector(
+                              key: const ValueKey('pinCardMore'),
+                              behavior: HitTestBehavior.opaque,
+                              onTap: onMoreTap,
+                              child: const Padding(
+                                padding: EdgeInsets.all(AppSpacing.md),
+                                child: Icon(
+                                  Icons.more_vert,
+                                  size: AppSize.iconSizeMedium,
+                                  color: AppColors.white,
+                                  shadows: [Shadow(blurRadius: 2)],
+                                ),
+                              ),
                             ),
                           ),
                         ),

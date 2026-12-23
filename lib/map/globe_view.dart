@@ -60,6 +60,7 @@ class GlobeView extends StatefulWidget {
     this.onPinTap,
     this.wishPoints = const [],
     this.wishRegions = const {},
+    this.wishesApart = false,
     this.onWishTap,
     this.focusBounds,
     this.focusToken = 0,
@@ -106,6 +107,11 @@ class GlobeView extends StatefulWidget {
   /// region not in [visitedCounts] gets its border in the travel-map colour
   /// of that number; a coloured one stays as it is.
   final Map<String, int> wishRegions;
+
+  /// The [wishPoints]' pins shown apart from [points]' all the time: none
+  /// hidden in a region with any of [points] while zoomed out (Home's globe
+  /// of a wish, its card on its pin).
+  final bool wishesApart;
 
   /// A tap on one of the [wishPoints]' pins (on a region's merged one, its
   /// only spot; one of several spots flies in to them instead).
@@ -1445,6 +1451,7 @@ class _GlobeViewState extends State<GlobeView>
           points: widget.points,
           wishPoints: widget.wishPoints,
           wishRegions: widget.wishRegions,
+          wishesApart: widget.wishesApart,
           look: widget.look,
           lang: lang,
           fontFamily: fontFamily,
@@ -1456,6 +1463,7 @@ class _GlobeViewState extends State<GlobeView>
       points: widget.points,
       wishPoints: widget.wishPoints,
       wishRegions: widget.wishRegions,
+      wishesApart: widget.wishesApart,
       look: widget.look,
       lang: lang,
       fontFamily: fontFamily,
@@ -1747,6 +1755,7 @@ class _GlobeScene {
     required this.points,
     required this.wishPoints,
     required this.wishRegions,
+    required this.wishesApart,
     required this.look,
     required this.lang,
     required this.fontFamily,
@@ -1769,6 +1778,7 @@ class _GlobeScene {
     required List<({double lat, double lng, String? name})> points,
     required List<({double lat, double lng, String? name})> wishPoints,
     required Map<String, int> wishRegions,
+    required bool wishesApart,
     required GlobeLook look,
     required String lang,
     required String? fontFamily,
@@ -1780,6 +1790,7 @@ class _GlobeScene {
         points: points,
         wishPoints: wishPoints,
         wishRegions: wishRegions,
+        wishesApart: wishesApart,
         look: look,
         lang: lang,
         fontFamily: fontFamily,
@@ -1796,6 +1807,7 @@ class _GlobeScene {
       points: points,
       wishPoints: wishPoints,
       wishRegions: wishRegions,
+      wishesApart: wishesApart,
       look: look,
       lang: lang,
       fontFamily: fontFamily,
@@ -1810,6 +1822,7 @@ class _GlobeScene {
     required List<({double lat, double lng, String? name})> points,
     required List<({double lat, double lng, String? name})> wishPoints,
     required Map<String, int> wishRegions,
+    required bool wishesApart,
     required GlobeLook look,
     required String lang,
     required String? fontFamily,
@@ -1893,6 +1906,7 @@ class _GlobeScene {
       points: points,
       wishPoints: wishPoints,
       wishRegions: wishRegions,
+      wishesApart: wishesApart,
       look: look,
       lang: lang,
       fontFamily: fontFamily,
@@ -1904,7 +1918,7 @@ class _GlobeScene {
       wishPins: wishPins.values.toList(),
       wishGroups: [
         for (final MapEntry(:key, :value) in wishByRegion.entries)
-          _WishGroup(_PinGroup.of(value), groups[key]),
+          _WishGroup(_PinGroup.of(value), wishesApart ? null : groups[key]),
       ],
       pinCounts: pinCounts,
       pinNames: pinNames,
@@ -1921,6 +1935,7 @@ class _GlobeScene {
     required List<({double lat, double lng, String? name})> points,
     required List<({double lat, double lng, String? name})> wishPoints,
     required Map<String, int> wishRegions,
+    required bool wishesApart,
     required GlobeLook look,
     required String lang,
     required String? fontFamily,
@@ -1932,7 +1947,8 @@ class _GlobeScene {
       identical(this.counts, counts) &&
       identical(this.points, points) &&
       identical(this.wishPoints, wishPoints) &&
-      identical(this.wishRegions, wishRegions);
+      identical(this.wishRegions, wishRegions) &&
+      this.wishesApart == wishesApart;
 
   /// Same rule as the flat map: the author's own name for the spot, else the
   /// region it falls in, in the app language.
@@ -1954,6 +1970,7 @@ class _GlobeScene {
   final List<({double lat, double lng, String? name})> points;
   final List<({double lat, double lng, String? name})> wishPoints;
   final Map<String, int> wishRegions;
+  final bool wishesApart;
   final GlobeLook look;
   final String lang;
   final String? fontFamily;

@@ -138,6 +138,10 @@ class PostsRepository implements PostsBaseRepository {
       _databaseClient.wishlistGlobeOf(userId: userId);
 
   @override
+  Future<TravelPin?> wishPinOf({required String postId}) =>
+      _databaseClient.wishPinOf(postId: postId);
+
+  @override
   Future<TrendsGlobe> trendsGlobe() => _databaseClient.trendsGlobe();
 
   /// Replaces the user's marked regions.

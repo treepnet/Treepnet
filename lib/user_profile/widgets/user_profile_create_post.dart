@@ -107,9 +107,16 @@ class CreateSurface extends StatefulWidget {
   )
   builder;
 
+  /// Whether "+" makes wishes of one's own too (Wishlist on the row).
+  /// Paused for now (2026-12-23): false, so every pick is a post. Adding
+  /// someone else's post to one's wishlist is apart from it and stays. Tests
+  /// switch it on to keep checking the paused flow.
+  @visibleForTesting
+  static bool ownWishes = false;
+
   /// Whether the row shows: there is more than a post to make.
   static bool hasBar() =>
-      AppFeatures.isOn(AppFeature.wishlist) ||
+      (ownWishes && AppFeatures.isOn(AppFeature.wishlist)) ||
       AppFeatures.isOn(AppFeature.stories);
 
   @override
@@ -124,7 +131,9 @@ class _CreateSurfaceState extends State<CreateSurface> {
 
   @override
   Widget build(BuildContext context) {
-    final wishes = AppFeatures.isOnIn(context, AppFeature.wishlist);
+    final wishes =
+        CreateSurface.ownWishes &&
+        AppFeatures.isOnIn(context, AppFeature.wishlist);
     final stories = AppFeatures.isOnIn(context, AppFeature.stories);
     return Stack(
       children: [

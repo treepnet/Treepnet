@@ -44,6 +44,7 @@ void main() {
     List<_Point> points = const [],
     List<_Point> wishPoints = const [],
     Map<String, int> wishRegions = const {},
+    bool wishesApart = false,
   }) async {
     controller = GlobeController();
     addTearDown(controller.dispose);
@@ -60,6 +61,7 @@ void main() {
                 points: points,
                 wishPoints: wishPoints,
                 wishRegions: wishRegions,
+                wishesApart: wishesApart,
                 viewerId: 'viewer',
                 controller: controller,
                 initialCenter: (lat: center.lat, lng: center.lng),
@@ -209,6 +211,33 @@ void main() {
     at = controller.wishPinsAt(keys);
     final middle = tester.getSize(find.byType(GlobeView)).center(Offset.zero);
     expect((at[keys.first]! - middle).distance, lessThan(0.5));
+    await end(tester);
+  });
+
+  // Home's globe of a wish: its card stands on its pin, which never hides.
+  testWidgets('apart: shown, tapped and followed in a region with the '
+      'person’s own, zoomed out too', (tester) async {
+    await pump(
+      tester,
+      visited: {isoOf(navoiy): 1},
+      points: const [navoiy],
+      wishPoints: const [desert],
+      wishRegions: {isoOf(desert): 1},
+      wishesApart: true,
+      center: desert,
+    );
+    final key = GlobeController.pinKeyOf((lat: desert.lat, lng: desert.lng));
+    final middle = tester.getSize(find.byType(GlobeView)).center(Offset.zero);
+    expect((controller.wishPinsAt({key})[key]! - middle).distance, lessThan(1));
+    // Not merged into the person's own: their pin stays where it was.
+    expect(sceneOf(tester).wishGroups.single.under, isNull);
+
+    controller.zoomBy(3);
+    await settle(tester);
+    await look(tester, desert);
+    await tapMiddle(tester);
+    expect(wished, [desert]);
+    expect(opened, isEmpty);
     await end(tester);
   });
 

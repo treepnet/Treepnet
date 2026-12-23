@@ -22,6 +22,7 @@ class Post {
     this.media = const [],
     this.updatedAt,
     this.location,
+    this.isWish = false,
   });
 
   /// Converts a `Map<String, dynamic>` into a [Post] instance.
@@ -38,6 +39,9 @@ class Post {
         ? DateTime.parse(json['updated_at'] as String)
         : null,
     location: json['location'] as String?,
+    // The server's `is_wish` (a boolean), or the phone's mark on a row read
+    // from its wishes (1).
+    isWish: json['is_wish'] == true || json['is_wish'] == 1,
   );
 
   /// The post unique identifier.
@@ -62,6 +66,10 @@ class Post {
   /// The location of the post.
   final String? location;
 
+  /// A wish of its author's own (made on Plus as a post is): on their
+  /// wishlist globe, never among their posts, places or counts.
+  final bool isWish;
+
   /// Converts current [Post] instance to a `Map<String, dynamic>`.
   Map<String, dynamic> toJson() => _$PostToJson(this);
 
@@ -73,6 +81,7 @@ class Post {
     DateTime? updatedAt,
     List<Media>? media,
     String? location,
+    bool? isWish,
   }) {
     return Post(
       id: id ?? this.id,
@@ -82,6 +91,7 @@ class Post {
       updatedAt: updatedAt ?? this.updatedAt,
       media: media ?? this.media,
       location: location ?? this.location,
+      isWish: isWish ?? this.isWish,
     );
   }
 }
@@ -94,5 +104,6 @@ extension PostConverter on PostBlock {
     createdAt: createdAt,
     media: media,
     location: location,
+    isWish: isWish,
   );
 }

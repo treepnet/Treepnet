@@ -36,9 +36,10 @@ PostLargeBlock _$PostLargeBlockFromJson(Map<String, dynamic> json) =>
           (v) => v as String? ?? PostLargeBlock.identifier,
         ),
         location: $checkedConvert('location', (v) => v as String?),
+        isWish: $checkedConvert('is_wish', (v) => v as bool? ?? false),
       );
       return val;
-    }, fieldKeyMap: const {'createdAt': 'created_at'});
+    }, fieldKeyMap: const {'createdAt': 'created_at', 'isWish': 'is_wish'});
 
 Map<String, dynamic> _$PostLargeBlockToJson(
   PostLargeBlock instance,
@@ -51,4 +52,5 @@ Map<String, dynamic> _$PostLargeBlockToJson(
   'caption': instance.caption,
   'action': ?const BlockActionConverter().toJson(instance.action),
   'location': ?instance.location,
+  'is_wish': instance.isWish,
 };

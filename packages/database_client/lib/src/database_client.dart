@@ -346,6 +346,11 @@ abstract class PostsBaseRepository {
   /// own wishlist changes on this phone, so their own globe follows it.
   Stream<TravelMap> wishlistGlobeOf({required String userId});
 
+  /// The spot of the wish [postId] (a wish of its author's own, see
+  /// `Post.isWish`), with its small photo, if the phone has it: the user's
+  /// own and those of the people they follow (Home's).
+  Future<TravelPin?> wishPinOf({required String postId});
+
   /// The counts and the viewer's state for every post in [postIds], in one
   /// live query, keyed by post id. A post that isn't on this device is left
   /// out.
@@ -978,7 +983,10 @@ SELECT * FROM profiles WHERE id = ?
         ? User.fromJson(authorRow)
         : User.anonymous;
     final postMedia = _decodeMedia(json['media'] as String);
-    return Post.fromJson(json, media: postMedia).copyWith(author: author);
+    return Post.fromJson(
+      json,
+      media: postMedia,
+    ).copyWith(author: author, isWish: isWish);
   }
 
   @override
@@ -1811,10 +1819,18 @@ ${limit != null ? 'LIMIT ?' : ''}
 
   @override
   Future<String?> deletePost({required String id}) async {
-    final result = await _powerSyncRepository.db().execute(
+    final db = _powerSyncRepository.db();
+    var result = await db.execute(
       'DELETE FROM posts WHERE id = ? RETURNING id',
       [id],
     );
+    // Not a post: a wish (the upload deletes it from the server's posts).
+    if (result.isEmpty) {
+      result = await db.execute(
+        'DELETE FROM $wishPostsTable WHERE id = ? RETURNING id',
+        [id],
+      );
+    }
     if (result.isEmpty) return null;
     _postRemovals.add(PostRemoval.post(id));
     return result.first['id'] as String;
@@ -1937,7 +1953,7 @@ ${limit != null ? 'LIMIT ?' : ''}
 SELECT position FROM (
   SELECT posts.id AS id,
          ROW_NUMBER() OVER (ORDER BY ${_postOrderSql(order)}) - 1 AS position
-  FROM posts
+  FROM ${_localPostsSql(order)}
   WHERE ${_localPageWhereSql(order)}
 )
 WHERE id = ?1
@@ -1951,7 +1967,7 @@ WHERE id = ?1
   /// How many posts the feed's first part has (see [_ownAndFollowedSql]).
   Future<int> _ownAndFollowedCount() async {
     final row = await _powerSyncRepository.db().get(
-      'SELECT COUNT(*) AS c FROM posts '
+      'SELECT COUNT(*) AS c FROM ${_localPostsSql(PostOrder.feed)} '
       'WHERE ${_localPageWhereSql(PostOrder.feed)}',
       [null, null, currentUserId],
     );
@@ -1991,6 +2007,18 @@ ${_visibleAuthorSql('posts.user_id')}
   AND posts.id NOT IN (SELECT post_id FROM hidden_posts WHERE user_id = ?3)
   ${order == PostOrder.feed ? 'AND $_ownAndFollowedSql' : ''}''';
 
+  /// What [_localPage] reads [order]'s posts from, as `posts`: for the feed,
+  /// the user's own wishes and those of the people they follow too (Home
+  /// shows them; Newest and Trends never do), each marked `is_wish`.
+  static String _localPostsSql(PostOrder order) => order == PostOrder.feed
+      ? '''
+(SELECT id, user_id, created_at, caption, media, updated_at, location,
+   0 AS is_wish FROM posts
+ UNION ALL
+ SELECT id, user_id, created_at, caption, media, updated_at, location,
+   1 AS is_wish FROM $wishPostsTable) AS posts'''
+      : 'posts';
+
   /// A page of the posts on the phone, in [order].
   Future<List<Post>> _localPage({
     required int offset,
@@ -2006,12 +2034,13 @@ SELECT
   posts.media,
   posts.updated_at,
   posts.location,
+  ${order == PostOrder.feed ? 'posts.is_wish' : '0 AS is_wish'},
   posts.user_id as user_id,
   p.avatar_url as avatar_url,
   p.username as username,
   p.full_name as full_name
 FROM
-  posts
+  ${_localPostsSql(order)}
   left join profiles p on posts.user_id = p.id
 WHERE ${_localPageWhereSql(order)}
 ORDER BY ${_postOrderSql(order)} LIMIT ?1 OFFSET ?2
@@ -2174,7 +2203,7 @@ WHERE c.id IN (SELECT value FROM json_each(?1))
             '''
 SELECT
   ids.value AS post_id,
-  p.id IS NOT NULL AS has_post,
+  (p.id IS NOT NULL OR wp.id IS NOT NULL) AS has_post,
   ps.id IS NOT NULL AS has_stats,
   ps.likes_count AS likes,
   ps.comments_count AS comments,
@@ -2193,11 +2222,13 @@ SELECT
   st.places_count AS author_places
 FROM json_each(?1) ids
   LEFT JOIN posts p ON p.id = ids.value
+  -- A wish (Home shows them): its own table on the phone.
+  LEFT JOIN $wishPostsTable wp ON wp.id = ids.value
   LEFT JOIN post_stats ps ON ps.id = ids.value
-  LEFT JOIN profiles a ON a.id = COALESCE(p.user_id, json_extract(?3, '\$."' || ids.value || '"'))
-  LEFT JOIN profile_stats st ON st.id = COALESCE(p.user_id, json_extract(?3, '\$."' || ids.value || '"'))
+  LEFT JOIN profiles a ON a.id = COALESCE(p.user_id, wp.user_id, json_extract(?3, '\$."' || ids.value || '"'))
+  LEFT JOIN profile_stats st ON st.id = COALESCE(p.user_id, wp.user_id, json_extract(?3, '\$."' || ids.value || '"'))
   LEFT JOIN subscriptions f ON f.subscriber_id = ?2
-    AND f.subscribed_to_id = COALESCE(p.user_id, json_extract(?3, '\$."' || ids.value || '"'))
+    AND f.subscribed_to_id = COALESCE(p.user_id, wp.user_id, json_extract(?3, '\$."' || ids.value || '"'))
 ''',
             parameters: [
               jsonEncode(postIds),
@@ -2309,22 +2340,26 @@ FROM json_each(?1) ids
 
   @override
   Future<Post?> getPostBy({required String id}) async {
-    final row = await _powerSyncRepository.db().getOptional(
-      '''
+    // A post, or a wish (its own table on the phone, marked).
+    String byId(String table, {required bool wish}) =>
+        '''
 SELECT
-  posts.*,
-  posts.user_id as user_id,
+  $table.*,
+  ${wish ? 1 : 0} AS is_wish,
+  $table.user_id as user_id,
   p.avatar_url as avatar_url,
   p.username as username,
   p.full_name as full_name
 FROM
-  posts
-  join profiles p on posts.user_id = p.id 
-WHERE posts.id = ? AND ${_visibleAuthorSql('posts.user_id')}
-  AND ${_postReadySql('posts')}
-  ''',
-      [id],
-    );
+  $table
+  join profiles p on $table.user_id = p.id
+WHERE $table.id = ? AND ${_visibleAuthorSql('$table.user_id')}
+  AND ${_postReadySql(table)}
+  ''';
+    final db = _powerSyncRepository.db();
+    final row =
+        await db.getOptional(byId('posts', wish: false), [id]) ??
+        await db.getOptional(byId(wishPostsTable, wish: true), [id]);
     if (row == null) {
       // Not on the phone (someone the user doesn't follow): the server's,
       // if they may see it.
@@ -3959,13 +3994,87 @@ WHERE user_id = ?1 AND story_id = ?2 AND region_iso = ?3
                 params: {'p_user': userId},
               );
           final row = rows.whereType<Map<String, dynamic>>().firstOrNull;
+          if (row == null) {
+            return _withOwnWishes(
+              const TravelMap(regions: {}, pins: []),
+              local,
+            );
+          }
           return _withOwnWishes(
-            row == null
-                ? const TravelMap(regions: {}, pins: [])
-                : TravelMap.fromRow(row),
+            TravelMap.fromRow(
+              own ? _withoutWishesGone(row, userId, local) : row,
+            ),
             local,
           );
         });
+  }
+
+  /// [row] (`wishlist_globe`'s answer for [userId], the user themselves)
+  /// without their own wishes no longer on the phone: deleted, the delete
+  /// on its way up (the server, asked at once, still had it), each taken
+  /// off its region's count. [local] holds the wishes on the phone among
+  /// the wishlist's rows (those with a spot). One made on another phone and
+  /// not synced yet waits for it: its coming asks again.
+  static Map<String, dynamic> _withoutWishesGone(
+    Map<String, dynamic> row,
+    String userId,
+    List<Map<String, Object?>> local,
+  ) {
+    final points = row['points'];
+    if (points is! List) return row;
+    final here = {
+      for (final wish in local)
+        if (wish['location_lat'] != null) wish['id'],
+    };
+    final regions = <String, dynamic>{
+      if (row['regions'] case final Map<dynamic, dynamic> counts)
+        for (final MapEntry(:key, :value) in counts.entries) '$key': value,
+    };
+    final kept = <Object?>[];
+    for (final point in points) {
+      if (point is Map &&
+          point['user_id'] == userId &&
+          !here.contains(point['post_id'])) {
+        if (point['region'] case final String region
+            when regions[region] is num) {
+          final left = (regions[region] as num).toInt() - 1;
+          if (left > 0) {
+            regions[region] = left;
+          } else {
+            regions.remove(region);
+          }
+        }
+        continue;
+      }
+      kept.add(point);
+    }
+    if (kept.length == points.length) return row;
+    return {...row, 'points': kept, 'regions': regions};
+  }
+
+  @override
+  Future<TravelPin?> wishPinOf({required String postId}) async {
+    final row = await _powerSyncRepository.db().getOptional(
+      '''
+    SELECT id, location_lat, location_lng, location_name,
+      ${_pinThumbSql(wishPostsTable)} AS thumb, $_pinPhotosSql AS photos
+    FROM $wishPostsTable
+    WHERE id = ? AND location_lat IS NOT NULL AND location_lng IS NOT NULL
+    ''',
+      [postId],
+    );
+    if (row == null) return null;
+    return (
+      postId: postId,
+      lat: (row['location_lat'] as num).toDouble(),
+      lng: (row['location_lng'] as num).toDouble(),
+      name: row['location_name'] as String?,
+      thumb: switch (row['thumb']) {
+        final String url when url.isNotEmpty => url,
+        _ => null,
+      },
+      photos: pinPhotos(row['photos']),
+    );
   }
 
   static bool _sameRows(

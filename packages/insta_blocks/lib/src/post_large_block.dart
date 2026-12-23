@@ -19,6 +19,7 @@ class PostLargeBlock extends PostBlock {
     super.action,
     super.type = PostLargeBlock.identifier,
     super.location,
+    super.isWish,
   });
 
   /// Converts a `Map<String, dynamic>` into a [PostLargeBlock] instance.
@@ -37,6 +38,7 @@ class PostLargeBlock extends PostBlock {
     String? caption,
     BlockAction? action,
     String? location,
+    bool? isWish,
   }) {
     return PostLargeBlock(
       id: id ?? this.id,
@@ -46,6 +48,7 @@ class PostLargeBlock extends PostBlock {
       caption: caption ?? this.caption,
       action: action ?? this.action,
       location: location ?? this.location,
+      isWish: isWish ?? this.isWish,
     );
   }
 
@@ -60,6 +63,7 @@ class PostLargeBlock extends PostBlock {
       caption: other.caption,
       action: other.action,
       location: other.location,
+      isWish: other.isWish,
     );
   }
 

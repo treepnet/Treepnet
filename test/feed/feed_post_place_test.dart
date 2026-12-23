@@ -149,6 +149,79 @@ void main() {
     expect(find.text('Tashkent'), findsNothing);
   });
 
+  group('a wish', () {
+    final wish = PostLargeBlock(
+      id: 'wish-1',
+      author: const PostAuthor(id: 'author', avatarUrl: '', username: 'author'),
+      createdAt: DateTime(2026),
+      media: const [ImageMedia(id: 'm1', url: '')],
+      caption: '',
+      location: 'Tashkent',
+      isWish: true,
+    );
+
+    testWidgets('the wishlist mark, then its country and city, from its '
+        'own pin', (tester) async {
+      // The author's map has no wish (none is a post of theirs).
+      pinNamed(null, lat: 40, lng: -40);
+      when(() => posts.wishPinOf(postId: 'wish-1')).thenAnswer(
+        (_) async => (
+          postId: 'wish-1',
+          lat: 41.31,
+          lng: 69.28,
+          name: 'Magic City',
+          thumb: null,
+          photos: 1,
+        ),
+      );
+      await pump(tester, wish);
+      await tester.pump();
+      final city = tashkent();
+      expect(
+        find.text(
+          '${city.localizedCountryName('en')}, '
+          '${city.localizedDisplayName('en')}',
+        ),
+        findsOneWidget,
+      );
+      final mark = find.byKey(const ValueKey('feedPostWishMark'));
+      expect(mark, findsOneWidget);
+      expect(
+        find.descendant(
+          of: mark,
+          matching: find.byKey(const ValueKey('wishlistIconOff')),
+        ),
+        findsOneWidget,
+      );
+      // Before the place, on its line.
+      expect(
+        tester.getRect(mark).right,
+        lessThanOrEqualTo(tester.getRect(find.byType(Text)).left),
+      );
+      verifyNever(() => posts.travelMapOf(userId: any(named: 'userId')));
+    });
+
+    testWidgets('its pin not on the phone: the region as saved, marked', (
+      tester,
+    ) async {
+      when(
+        () => posts.wishPinOf(postId: 'wish-1'),
+      ).thenAnswer((_) async => null);
+      await pump(tester, wish);
+      await tester.pump();
+      expect(find.text('Tashkent'), findsOneWidget);
+      expect(find.byKey(const ValueKey('feedPostWishMark')), findsOneWidget);
+    });
+
+    testWidgets('a post: no mark', (tester) async {
+      pinNamed(null);
+      await pump(tester, post(location: 'Tashkent'));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('feedPostWishMark')), findsNothing);
+      verifyNever(() => posts.wishPinOf(postId: any(named: 'postId')));
+    });
+  });
+
   testWidgets('no map (failed): the region as saved', (tester) async {
     pinNamed(null);
     when(

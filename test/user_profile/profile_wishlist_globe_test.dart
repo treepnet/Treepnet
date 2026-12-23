@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +12,7 @@ import 'package:posts_repository/posts_repository.dart';
 import 'package:shared/shared.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:treepnet/app/app.dart';
+import 'package:treepnet/feed/bloc/feed_bloc.dart';
 import 'package:treepnet/feed/new_feed/post_pin_card.dart';
 import 'package:treepnet/l10n/l10n.dart';
 import 'package:treepnet/map/geo_regions.dart';
@@ -19,6 +21,9 @@ import 'package:treepnet/user_profile/widgets/profile_photo_globe.dart';
 import 'package:user_repository/user_repository.dart';
 
 import '../feed/helpers/globe_harness.dart';
+
+class _MockFeedBloc extends MockBloc<FeedEvent, FeedState>
+    implements FeedBloc {}
 
 TravelPin _wish(
   String id,
@@ -82,7 +87,11 @@ void main() {
     );
   });
 
-  Future<void> pump(WidgetTester tester, {List<TravelPin>? given}) async {
+  Future<void> pump(
+    WidgetTester tester, {
+    List<TravelPin>? given,
+    FeedBloc? feed,
+  }) async {
     final shownWishes = given ?? wishes;
     final router = GoRouter(
       routes: [
@@ -127,7 +136,10 @@ void main() {
     addTearDown(router.dispose);
     await tester.pumpWidget(
       MultiBlocProvider(
-        providers: [BlocProvider<AppBloc>.value(value: harness.app)],
+        providers: [
+          BlocProvider<AppBloc>.value(value: harness.app),
+          if (feed != null) BlocProvider<FeedBloc>.value(value: feed),
+        ],
         child: MultiRepositoryProvider(
           providers: [
             RepositoryProvider<PostsRepository>.value(value: harness.posts),
@@ -325,5 +337,155 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       await end(tester);
     });
+  });
+
+  // A wish of the viewer's own (Plus's Wishlist) on their globe: theirs to
+  // delete, from the "…" of its card grown.
+  group("a wish of the viewer's own", () {
+    final mine = [_wish('mine', 55.75, 37.62, thumb: 'https://p/mine.jpg')];
+    late _MockFeedBloc feed;
+
+    Post own({bool wish = true}) => Post(
+      id: 'mine',
+      createdAt: DateTime(2026),
+      author: const User(id: 'me', username: 'me'),
+      caption: '',
+      location: 'Moscow, Russia',
+      media: const [
+        ImageMedia(id: 'm', url: 'https://p/mine.jpg', thumbUrl: 'x'),
+      ],
+      isWish: wish,
+    );
+
+    final more = find.byKey(const ValueKey('pinCardMore'));
+
+    setUpAll(() => registerFallbackValue(const FeedPageRequested()));
+
+    setUp(() {
+      feed = _MockFeedBloc();
+      when(
+        () => harness.posts.deletePost(id: any(named: 'id')),
+      ).thenAnswer((call) async => call.namedArguments[#id] as String);
+    });
+
+    Future<void> grown(WidgetTester tester, Post post) async {
+      await pump(
+        tester,
+        given: [_wish(post.id, 55.75, 37.62, thumb: 'https://p/mine.jpg')],
+        feed: feed,
+      );
+      controller.moveTo(56, 34);
+      await tester.pump();
+      await tester.pump();
+      await tester.tapAt(
+        tester.getCenter(
+          find.byWidgetPredicate(
+            (w) => w is OtherPinPhoto && w.url == 'https://p/mine.jpg',
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      // None until it is in (whose it is, and that it is a wish).
+      expect(more, findsNothing);
+      served[post.id]!.complete(post);
+      await tester.pump();
+      await tester.pump();
+    }
+
+    /// A sheet or a dialog in (or out): the globe never settles (its
+    /// stars).
+    Future<void> settle(WidgetTester tester) async {
+      for (var i = 0; i < 8; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    Future<void> end(WidgetTester tester) async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    testWidgets('its "…": delete, asked first; then gone from the globe and '
+        'from Home', (tester) async {
+      await grown(tester, own());
+      expect(_grown(tester).big, isTrue);
+      expect(more, findsOneWidget);
+      // In the top right corner of its photo.
+      final card = tester.getRect(find.byType(PostPinCard));
+      expect(tester.getRect(more).topRight, card.topRight);
+
+      await tester.tap(more);
+      await settle(tester);
+      await tester.tap(find.text('Delete'));
+      await settle(tester);
+      expect(find.text('Delete post'), findsOneWidget);
+      verifyNever(() => harness.posts.deletePost(id: any(named: 'id')));
+      // The menu's taps were no taps off it: still grown behind.
+      expect(_grown(tester).big, isTrue);
+      await tester.tap(find.text('Delete').last);
+      await settle(tester);
+
+      verify(() => harness.posts.deletePost(id: 'mine')).called(1);
+      final sent = verify(() => feed.add(captureAny())).captured;
+      final update = (sent.single as FeedUpdateRequested).update;
+      expect(update.newPost.id, 'mine');
+      expect(update.isDelete, isTrue);
+      expect(find.byType(PostPinCard), findsNothing, reason: 'shrunk away');
+      await end(tester);
+    });
+
+    testWidgets('cancelled: kept, and still grown', (tester) async {
+      await grown(tester, own());
+      await tester.tap(more);
+      await settle(tester);
+      await tester.tap(find.text('Delete'));
+      await settle(tester);
+      await tester.tap(find.text('Cancel'));
+      await settle(tester);
+      verifyNever(() => harness.posts.deletePost(id: any(named: 'id')));
+      expect(_grown(tester).big, isTrue);
+      await end(tester);
+    });
+
+    testWidgets("someone else's post on the wishlist: no \"…\"", (
+      tester,
+    ) async {
+      await grown(tester, _post('theirs'));
+      expect(_grown(tester).big, isTrue);
+      expect(more, findsNothing);
+      await end(tester);
+    });
+
+    testWidgets('a wish of someone else on the wishlist: no "…"', (
+      tester,
+    ) async {
+      final theirs = _post('theirs');
+      await grown(
+        tester,
+        Post(
+          id: theirs.id,
+          createdAt: theirs.createdAt,
+          author: theirs.author,
+          caption: '',
+          location: theirs.location,
+          media: theirs.media,
+          isWish: true,
+        ),
+      );
+      expect(_grown(tester).big, isTrue);
+      expect(more, findsNothing);
+      await end(tester);
+    });
+
+    testWidgets('not a wish (a post of theirs, never on it): no "…"', (
+      tester,
+    ) async {
+      await grown(tester, own(wish: false));
+      expect(more, findsNothing);
+      await end(tester);
+    });
+
+    test('the given spot', () => expect(mine.single.postId, 'mine'));
   });
 }

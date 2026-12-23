@@ -18,6 +18,7 @@ abstract class PostBlock extends InstaBlock with EquatableMixin {
     this.action,
     this.isSponsored = false,
     this.location,
+    this.isWish = false,
   });
 
   /// The author of this post.
@@ -46,6 +47,10 @@ abstract class PostBlock extends InstaBlock with EquatableMixin {
 
   /// The location of the post.
   final String? location;
+
+  /// A wish of its author's own (see `Post.isWish`): Home shows it on a
+  /// wishlist pin, marked as one.
+  final bool isWish;
 
   /// The first media of the [PostBlock].
   ///
@@ -108,6 +113,7 @@ abstract class PostBlock extends InstaBlock with EquatableMixin {
     isSponsored,
     type,
     location,
+    isWish,
   ];
 }
 
@@ -168,6 +174,7 @@ extension PostConverterExtension on Post {
     caption: caption,
     action: NavigateToPostAuthorProfileAction(authorId: author.id),
     location: location,
+    isWish: isWish,
   );
 
   /// Converts [Post] instance into [PostSmallBlock] instance.

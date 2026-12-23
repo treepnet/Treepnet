@@ -197,11 +197,14 @@ class _PostLargeViewState extends State<PostLargeView> {
       authorBadge: TravelTierBadge.tier(authorTier),
       // Home: the author's locations are over their globe, and under their
       // name is the post's place (none in Trends' look: no one post in
-      // front, no one place).
+      // front, no one place). Elsewhere (its own page, the usual feed) a
+      // wish's place with the wishlist mark, in place of the count.
       authorSubtitle: (globeMode?.locationsOnGlobe ?? false)
           ? (globeMode!.placeUnderName
                 ? FeedPostPlace(block: widget.block)
                 : null)
+          : widget.block.isWish
+          ? FeedPostPlace(block: widget.block)
           : _AuthorLocationCount(count: authorPlaces),
       mediaReplacement: globe
           // The likes and wishlist counts are the globe card's alone: only

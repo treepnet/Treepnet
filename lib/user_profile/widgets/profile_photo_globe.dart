@@ -10,11 +10,13 @@ import 'package:posts_repository/posts_repository.dart';
 import 'package:shared/shared.dart' hide NumDurationExtension;
 import 'package:treepnet/app/app.dart';
 import 'package:treepnet/comments/comments.dart';
+import 'package:treepnet/feed/bloc/feed_bloc.dart';
 import 'package:treepnet/feed/new_feed/pin_card_place.dart';
 import 'package:treepnet/feed/new_feed/post_pin_card.dart';
 import 'package:treepnet/feed/post/bloc/post_bloc.dart';
 import 'package:treepnet/feed/post/widgets/post_wishlist.dart';
 import 'package:treepnet/feed/post/widgets/share_post.dart';
+import 'package:treepnet/l10n/l10n.dart';
 import 'package:treepnet/map/globe_view.dart';
 import 'package:user_repository/user_repository.dart';
 
@@ -626,6 +628,59 @@ class _ProfilePhotoGlobeState extends State<ProfilePhotoGlobe>
     ),
   );
 
+  /// The menu of the user's own wish grown on their globe: delete, asked
+  /// first (as a post's menu does).
+  Future<void> _openWishMenu(PostBlock block) async {
+    final l10n = context.l10n;
+    // The menu's and the question's taps are not taps off the card: it
+    // stays grown under them (listening again once they are gone).
+    _listenForTapsOff(false);
+    try {
+      final option = await context.showListOptionsModal(
+        options: [
+          ModalOption(
+            name: l10n.deleteText,
+            icon: Assets.icons.trash.svg(
+              colorFilter: const ColorFilter.mode(
+                AppColors.red,
+                BlendMode.srcIn,
+              ),
+            ),
+            distractive: true,
+          ),
+        ],
+      );
+      if (option == null || !mounted) return;
+      await context.confirmAction(
+        title: l10n.deletePostText,
+        content: l10n.deletePostConfirmationText,
+        noText: l10n.cancelText,
+        yesText: l10n.deleteText,
+        fn: () => _deleteWish(block),
+      );
+    } finally {
+      if (mounted && _big) _listenForTapsOff(true);
+    }
+  }
+
+  /// Deletes the user's wish [block]: its card goes back at once, its pin as
+  /// the wishlist follows; out of Home's list too.
+  void _deleteWish(PostBlock block) {
+    if (!mounted) return;
+    if (_shown?.items.any((item) => item.block.id == block.id) ?? false) {
+      setState(_shrinkAtOnce);
+    }
+    unawaited(context.read<PostsRepository>().deletePost(id: block.id));
+    context.read<FeedBloc>().add(
+      FeedUpdateRequested(
+        update: FeedPageUpdate(
+          newPost: block.toPost,
+          type: PageUpdateType.delete,
+        ),
+      ),
+    );
+  }
+
   void _openComments(PostBlock block) => unawaited(
     context.showScrollableModal(
       showFullSized: true,
@@ -901,6 +956,7 @@ class _ProfilePhotoGlobeState extends State<ProfilePhotoGlobe>
                   onShareTap: _openShare,
                   onCommentsTap: _openComments,
                   onAuthorTap: _openAuthor,
+                  onWishMenu: _openWishMenu,
                   onPost: (index) {
                     if (!identical(_shown, shown) || shown.index == index) {
                       return;
@@ -1024,6 +1080,7 @@ class _ShownCard extends StatelessWidget {
     this.onShareTap,
     this.onCommentsTap,
     this.onAuthorTap,
+    this.onWishMenu,
     this.onPost,
     super.key,
   });
@@ -1041,6 +1098,10 @@ class _ShownCard extends StatelessWidget {
   /// A wishlist post's author tapped (its card says whose it is).
   final ValueSetter<PostBlock>? onAuthorTap;
 
+  /// The "…" of a wish of the viewer's own (the only post shown here that
+  /// is theirs to delete).
+  final ValueSetter<PostBlock>? onWishMenu;
+
   /// Another of its posts swiped to.
   final ValueChanged<int>? onPost;
 
@@ -1057,6 +1118,11 @@ class _ShownCard extends StatelessWidget {
         // Someone else's post (a wishlist's): whose it is.
         showAuthor: shown.wish,
         onAuthorTap: () => onAuthorTap?.call(item.block),
+        // Once it is in and known to be the viewer's own wish.
+        onMoreTap:
+            loaded && item.block.isWish && state.isOwner && onWishMenu != null
+            ? () => onWishMenu!(item.block)
+            : null,
         posts: several
             ? PinCardPosts(
                 key: ValueKey('wishPosts:${shown.key}'),

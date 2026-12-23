@@ -841,4 +841,114 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     });
   });
+
+  // A wish of the author's own (Plus's Wishlist) on Home: its card on its
+  // wishlist pin, from the phone — their travel map has none.
+  group('a wish', () {
+    // Just made: a post this new is asked for again while its pin isn't on
+    // the map; a wish never is.
+    final wish = PostLargeBlock(
+      id: 'wish-1',
+      author: _post.author,
+      createdAt: DateTime.now(),
+      media: const [ImageMedia(id: 'm1', url: '')],
+      caption: '',
+      location: 'Samarkand',
+      isWish: true,
+    );
+    const spot = (lat: 39.65, lng: 66.96);
+    setUp(() {
+      when(() => posts.wishPinOf(postId: 'wish-1')).thenAnswer(
+        (_) async => (
+          postId: 'wish-1',
+          lat: spot.lat,
+          lng: spot.lng,
+          name: 'Registan',
+          thumb: null,
+          photos: 1,
+        ),
+      );
+    });
+
+    Future<GlobeView> pumpWish(WidgetTester tester) async {
+      await pump(
+        tester,
+        Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(width: 300, child: FeedPostGlobe(block: wish)),
+        ),
+      );
+      await tester.pump();
+      return tester.widget<GlobeView>(find.byType(GlobeView));
+    }
+
+    testWidgets('its card on its wishlist pin, never hidden under their '
+        'own; facing it', (tester) async {
+      final globe = await pumpWish(tester);
+      expect(globe.wishPoints, [
+        (lat: spot.lat, lng: spot.lng, name: 'Registan'),
+      ]);
+      expect(globe.wishesApart, isTrue);
+      // Their own pins as ever.
+      expect(globe.points.map((p) => p.lat), [41.36]);
+      expect(globe.visitedCounts, {'UZ-TK': 1});
+      expect(globe.faceTravels, isFalse);
+      expect(globe.initialCenter!.lng, spot.lng);
+
+      final key = GlobeController.pinKeyOf(spot);
+      final box = tester.getRect(find.byType(FeedPostGlobe));
+      final controller = globe.controller!;
+      void expectOnPin() {
+        final at = box.topLeft + controller.wishPinsAt({key})[key]!;
+        final arrow = tester.getRect(_arrow);
+        expect(arrow.center.dx, closeTo(at.dx, 0.5));
+        expect(arrow.bottom, closeTo(at.dy - GlobeView.pinIconTop - 2, 0.5));
+        final photo = tester.getRect(find.byType(BlurHashImageThumbnail));
+        expect(photo.center.dx, closeTo(at.dx, 0.5));
+      }
+
+      expectOnPin();
+      // Turned: it goes with its pin.
+      controller.moveTo(spot.lat, spot.lng + 30);
+      await tester.pump();
+      expect(controller.wishPinsAt({key})[key]!.dx, lessThan(box.width / 2));
+      expectOnPin();
+      // Not asked again and again for a pin the map will never have.
+      await tester.pump(const Duration(seconds: 3));
+      verify(
+        () => posts.travelMapOf(
+          userId: 'author',
+          fresh: any(named: 'fresh'),
+        ),
+      ).called(1);
+    });
+
+    testWidgets('a tap on its pin grows the card, as one on its photo', (
+      tester,
+    ) async {
+      final globe = await pumpWish(tester);
+      expect(globe.onWishTap, isNotNull);
+      globe.onWishTap!((lat: spot.lat, lng: spot.lng, name: 'Registan'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(tester.widget<PostPinCard>(find.byType(PostPinCard)).big, isTrue);
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('a post: no wishlist pin, its own from the map', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        SizedBox(width: 300, child: FeedPostGlobe(block: _post)),
+      );
+      await tester.pump();
+      final globe = tester.widget<GlobeView>(find.byType(GlobeView));
+      expect(globe.wishPoints, isEmpty);
+      expect(globe.onWishTap, isNull);
+      expect(globe.initialCenter!.lng, 69.23);
+      verifyNever(() => posts.wishPinOf(postId: any(named: 'postId')));
+      await tester.pump(const Duration(seconds: 1));
+    });
+  });
 }

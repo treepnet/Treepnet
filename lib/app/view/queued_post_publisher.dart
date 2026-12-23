@@ -58,19 +58,19 @@ class _QueuedPostPublisherState extends State<QueuedPostPublisher> {
       isWish: post.isWish,
     );
     if (created == null) return false;
-    if (post.isWish) {
-      // On the profile's globe, where its maker was taken; the feed's own
-      // list holds posts.
-      openSnackbar(SnackbarMessage.success(title: l10nGlobal.wishPostedText));
-      return true;
-    }
+    // At the top of Home, a wish too (Home shows them, on their wishlist
+    // pins; Trends never does).
     feedBloc.add(
       FeedUpdateRequested(
         update: FeedPageUpdate(newPost: created, type: PageUpdateType.create),
       ),
     );
     openSnackbar(
-      SnackbarMessage.success(title: l10nGlobal.successfullyCreatedPostText),
+      SnackbarMessage.success(
+        title: post.isWish
+            ? l10nGlobal.wishPostedText
+            : l10nGlobal.successfullyCreatedPostText,
+      ),
     );
     return true;
   }

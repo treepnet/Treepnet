@@ -16,4 +16,5 @@ Map<String, dynamic> _$PostToJson(Post instance) => <String, dynamic>{
   'updated_at': ?instance.updatedAt?.toIso8601String(),
   'media': instance.media.map((e) => e.toJson()).toList(),
   'location': ?instance.location,
+  'is_wish': instance.isWish,
 };
