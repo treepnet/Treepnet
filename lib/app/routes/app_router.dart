@@ -121,6 +121,10 @@ class AppRouter {
 
   final AppBloc appBloc;
 
+  /// Where the app opens: Trends. Also where signing in, finishing the
+  /// intro and a link from outside the app land.
+  static final String startRoute = AppRoutes.timeline.route;
+
   /// Points the crash logger at the current user id (null when logged out, and
   /// re-read on every report so it never survives a sign-out) and hands back the
   /// navigation observer that tracks which screen the user is on.
@@ -135,7 +139,7 @@ class AppRouter {
     // Let the crash logger name the screen an error happened on, and read the
     // current user id at report time (null when logged out — never cached).
     observers: [_wireCrashReporter()],
-    initialLocation: AppRoutes.feed.route,
+    initialLocation: startRoute,
     routes: [
       GoRoute(
         path: AppRoutes.auth.route,
@@ -576,11 +580,11 @@ class AppRouter {
       // (https://treepnet.com/invite/<handle>), the custom scheme, or a bare
       // "/" — matches no in-app route and would otherwise render "Page Not
       // Found". The invite handle is captured separately (ReferralLinkListener),
-      // so route anything external to the feed; the auth/onboarding gating below
+      // so route anything external to the start page; the auth/onboarding gating below
       // then applies on the re-run.
       final uri = state.uri;
       if (uri.hasScheme || uri.path == '/' || uri.path.contains('/invite')) {
-        return AppRoutes.feed.route;
+        return startRoute;
       }
 
       // Unauthenticated users are always sent to the auth page.
@@ -600,11 +604,12 @@ class AppRouter {
         return onboarding ? null : AppRoutes.onboarding.route;
       }
 
-      // Done with it (or came back to a stamped profile): let them through.
-      if (onboarding) return AppRoutes.feed.route;
+      // Done with it (or came back to a stamped profile): let them through,
+      // to the start page.
+      if (onboarding) return startRoute;
 
-      // Authenticated users on the auth page are sent to the feed.
-      if (authenticating) return AppRoutes.feed.route;
+      // Authenticated users on the auth page are sent to the start page.
+      if (authenticating) return startRoute;
 
       return null;
     },
