@@ -333,6 +333,22 @@ Future<void> createPostAt(BuildContext context, LocationSeed seed) async {
   );
 }
 
+/// Closes the publish page ([context]'s) once Share has sent the post off and
+/// switched tabs. Its own navigator (the app's root one) pops it: go_router's
+/// pop looked for the navigator of the tab just switched to, which a tab
+/// never opened yet doesn't have (a wish goes to Profile), and threw. "Failed
+/// to create post" showed over a post that was in fact on its way. Opened
+/// with nothing under it: Home.
+@visibleForTesting
+void closeAfterShare(BuildContext context) {
+  final navigator = Navigator.of(context);
+  if (navigator.canPop()) {
+    navigator.pop();
+  } else {
+    context.goNamed(AppRoutes.feed.name);
+  }
+}
+
 class CreatePostPage extends StatefulWidget {
   const CreatePostPage({required this.props, super.key});
 
@@ -417,11 +433,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
         HomeProvider().animateToPage(1);
         FeedPageController().showNewPost();
       }
-      if (context.canPop()) {
-        context.pop();
-      } else {
-        context.goNamed(AppRoutes.feed.name);
-      }
+      closeAfterShare(context);
     }
 
     try {

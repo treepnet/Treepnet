@@ -194,30 +194,33 @@ class _HomeViewState extends State<HomeView> {
                                   HomeProvider().animateToPage(1),
                             )
                           : const Scaffold(body: SizedBox()),
-                    _ => AppScaffold(
-                      // The bar floats (Liquid Glass): the tab pages run on
-                      // underneath it, so the glass has them behind it.
-                      extendBody: true,
-                      bottom: false,
-                      // The Builder's context is inside the scaffold, where
-                      // the bottom inset is the bar's height and the top one
-                      // is already used by the SafeArea (the page's own
-                      // context brought it back and pushed every page down).
-                      // The pages get no bottom inset of their own, or their
-                      // SafeAreas would stop them above the bar; each leaves
-                      // NavBarInset of room after its last row instead.
-                      body: Builder(
-                        builder: (context) => NavBarInset(
-                          height: MediaQuery.paddingOf(context).bottom,
-                          child: MediaQuery.removePadding(
-                            context: context,
-                            removeBottom: true,
-                            child: widget.navigationShell,
+                    _ => HomeMainPage(
+                      shown: _currentPage == 1,
+                      child: AppScaffold(
+                        // The bar floats (Liquid Glass): the tab pages run on
+                        // underneath it, so the glass has them behind it.
+                        extendBody: true,
+                        bottom: false,
+                        // The Builder's context is inside the scaffold, where
+                        // the bottom inset is the bar's height and the top one
+                        // is already used by the SafeArea (the page's own
+                        // context brought it back and pushed every page down).
+                        // The pages get no bottom inset of their own, or their
+                        // SafeAreas would stop them above the bar; each leaves
+                        // NavBarInset of room after its last row instead.
+                        body: Builder(
+                          builder: (context) => NavBarInset(
+                            height: MediaQuery.paddingOf(context).bottom,
+                            child: MediaQuery.removePadding(
+                              context: context,
+                              removeBottom: true,
+                              child: widget.navigationShell,
+                            ),
                           ),
                         ),
-                      ),
-                      bottomNavigationBar: BottomNavBar(
-                        navigationShell: widget.navigationShell,
+                        bottomNavigationBar: BottomNavBar(
+                          navigationShell: widget.navigationShell,
+                        ),
                       ),
                     ),
                   };
@@ -228,5 +231,40 @@ class _HomeViewState extends State<HomeView> {
         ),
       ),
     );
+  }
+}
+
+/// {@template home_main_page}
+/// The app itself (its tabs and bar) in the home pager, kept while the New
+/// post camera (page 0) is shown. A pager drops a page out of sight: the tabs
+/// were thrown away whenever New post opened, unless something in them
+/// happened to ask to be kept (the profile's globe did, once opened). Then
+/// the feed's controller, still holding the dropped feed, failed on Share and
+/// the post was never queued. Out of sight ([shown] false), its animations
+/// stop.
+/// {@endtemplate}
+class HomeMainPage extends StatefulWidget {
+  /// {@macro home_main_page}
+  const HomeMainPage({required this.shown, required this.child, super.key});
+
+  /// Whether it is the page the pager is on.
+  final bool shown;
+
+  /// The app's scaffold.
+  final Widget child;
+
+  @override
+  State<HomeMainPage> createState() => _HomeMainPageState();
+}
+
+class _HomeMainPageState extends State<HomeMainPage>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return TickerMode(enabled: widget.shown, child: widget.child);
   }
 }
