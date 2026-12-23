@@ -16,6 +16,12 @@
 #                     with the card instead of the whole `profile`);
 #   * `post`          a post, its counts and its comments, when the viewer may
 #                     see it: their own, a followed author's, or a public one.
+#
+# Wishes (posts with is_wish, migration 049: a wishlist entry of one's own,
+# made on Plus) go out as the `wish_posts` table, never as `posts`: an app
+# before 1.0.12 has no such table, so it never sees one (in its feed, its
+# grids, its counts). Each sits in the same bucket as its author's posts —
+# no new buckets. Booleans arrive as 1 and 0.
 # Everything else — the feed past the people you follow, Trends, likers,
 # followers lists, suggestions, saved posts — comes from the server
 # (sql/sync_scoping.sql), which checks privacy and blocks itself.
@@ -83,7 +89,8 @@ streams:
     queries:
       - SELECT id, full_name, username, avatar_url, referral_tier, referral_tier_expires_at, bio, is_private, telegram, website, instagram FROM profiles WHERE id = auth.user_id() OR id IN followings
       - SELECT * FROM profile_stats WHERE id = auth.user_id() OR id IN followings
-      - SELECT * FROM posts WHERE user_id = auth.user_id() OR user_id IN followings
+      - SELECT * FROM posts WHERE (user_id = auth.user_id() OR user_id IN followings) AND is_wish = 0
+      - SELECT * FROM posts AS wish_posts WHERE (user_id = auth.user_id() OR user_id IN followings) AND is_wish = 1
       - SELECT * FROM post_stats WHERE user_id = auth.user_id() OR user_id IN followings
       - SELECT * FROM stories WHERE visibility = 'public' AND (user_id = auth.user_id() OR user_id IN followings)
       - SELECT * FROM story_highlights WHERE user_id = auth.user_id() OR user_id IN followings
@@ -99,7 +106,8 @@ streams:
     queries:
       - SELECT id, full_name, username, avatar_url, referral_tier, referral_tier_expires_at, bio, is_private, telegram, website, instagram FROM profiles WHERE id IN public_profile
       - SELECT * FROM profile_stats WHERE id IN public_profile
-      - SELECT * FROM posts WHERE user_id IN public_profile
+      - SELECT * FROM posts WHERE user_id IN public_profile AND is_wish = 0
+      - SELECT * FROM posts AS wish_posts WHERE user_id IN public_profile AND is_wish = 1
       - SELECT * FROM post_stats WHERE user_id IN public_profile
       - SELECT * FROM stories WHERE visibility = 'public' AND user_id IN public_profile
       - SELECT * FROM story_highlights WHERE user_id IN public_profile
@@ -127,7 +135,8 @@ streams:
       public_owner: SELECT id FROM profiles WHERE id = subscription.parameter('owner_id') AND is_private = false AND subscription.parameter('owner_id') != auth.user_id()
     queries:
       - SELECT * FROM comments WHERE post_id = subscription.parameter('post_id') AND (post_owner_id = auth.user_id() OR post_owner_id IN followed_owner OR post_owner_id IN public_owner)
-      - SELECT * FROM posts WHERE id = subscription.parameter('post_id') AND (user_id = auth.user_id() OR user_id IN followed_owner OR user_id IN public_owner)
+      - SELECT * FROM posts WHERE id = subscription.parameter('post_id') AND (user_id = auth.user_id() OR user_id IN followed_owner OR user_id IN public_owner) AND is_wish = 0
+      - SELECT * FROM posts AS wish_posts WHERE id = subscription.parameter('post_id') AND (user_id = auth.user_id() OR user_id IN followed_owner OR user_id IN public_owner) AND is_wish = 1
       - SELECT * FROM post_stats WHERE id = subscription.parameter('post_id') AND (user_id = auth.user_id() OR user_id IN followed_owner OR user_id IN public_owner)
 
   # A chat thread's header: the story ring of a public account not followed.
