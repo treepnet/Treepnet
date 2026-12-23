@@ -343,6 +343,53 @@ void main() {
     await end(tester);
   });
 
+  testWidgets("a white Post pill above the bar, as the story tray's Share; "
+      'gone while a post is grown', (tester) async {
+    when(() => posts.trendsGlobe()).thenAnswer(
+      (_) async => TrendsGlobe(
+        regions: const {},
+        pins: [_pin('istanbul', 41.01, 28.97)],
+      ),
+    );
+    when(() => posts.getPostBy(id: 'istanbul')).thenAnswer(
+      (_) async => Post(
+        id: 'istanbul',
+        createdAt: DateTime(2026),
+        author: const User(id: 'user-istanbul', username: 'traveller'),
+        caption: 'Istanbul',
+        media: const [ImageMedia(id: 'm', url: 'https://p/istanbul.jpg')],
+      ),
+    );
+    await pump(tester);
+    final pill = find.byKey(const ValueKey('trendsPostPill'));
+    expect(
+      find.descendant(of: pill, matching: find.text('Post')),
+      findsOneWidget,
+    );
+    // In the middle, just above the bottom (no bar here).
+    final rect = tester.getRect(pill);
+    expect(rect.center.dx, closeTo(220, 0.5));
+    expect(rect.bottom, closeTo(560 - 16, 0.5));
+    double shown() => tester
+        .widget<Opacity>(
+          find.ancestor(of: pill, matching: find.byType(Opacity)).first,
+        )
+        .opacity;
+    expect(shown(), 1);
+
+    await tester.tapAt(tester.getCenter(_photoOf('istanbul')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(PostPinCard), findsOneWidget);
+    expect(shown(), 0);
+
+    await tester.tapAt(const Offset(6, 6));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(shown(), 1);
+    await end(tester);
+  });
+
   testWidgets("a tap on a pin opens the place, as on Home's globe: the posts "
       'there of whose it is', (tester) async {
     when(() => posts.trendsGlobe()).thenAnswer(

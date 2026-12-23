@@ -115,6 +115,27 @@ void main() {
           .resolve(TextDirection.ltr)
           .top;
 
+  testWidgets("the user's own: + and edit on the left, chat and settings "
+      'on the right', (tester) async {
+    await pump(tester);
+    final create = tester.getCenter(
+      find.byKey(const ValueKey('topBarCreatePost')),
+    );
+    final edit = tester.getCenter(find.byIcon(Icons.edit_outlined));
+    final chat = tester.getCenter(find.byKey(const ValueKey('topBarChat')));
+    final settings = tester.getCenter(find.byType(UserProfileSettingsButton));
+    expect(create.dx, lessThan(edit.dx));
+    expect(edit.dx, lessThan(chat.dx));
+    expect(chat.dx, lessThan(settings.dx));
+    // The name still in the middle, between them.
+    final name = tester.getCenter(find.text('author').first);
+    expect(name.dx, greaterThan(edit.dx));
+    expect(name.dx, lessThan(chat.dx));
+    for (final at in [create, edit, chat, settings]) {
+      expect(at.dy, closeTo(name.dy, 2));
+    }
+  });
+
   testWidgets('grid off: the globe alone, no tabs, no grid', (tester) async {
     AppFeatures.off.value = {AppFeature.stories, AppFeature.profileGrid};
     await pump(tester);

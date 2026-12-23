@@ -11,6 +11,7 @@ import 'package:treepnet/settings/view/referral_badge.dart';
 import 'package:treepnet/stories/stories.dart';
 import 'package:user_repository/user_repository.dart';
 import 'package:treepnet/navigation/view/nav_bar_inset.dart';
+import 'package:treepnet/navigation/view/top_bar_buttons.dart';
 
 /// The `Stories` tab of the feed. Unlike the usual horizontal ring of avatars,
 /// the design lays stories out as a two-column grid of cover cards, with a
@@ -445,40 +446,9 @@ class _ShareStoryButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final user = context.select((AppBloc bloc) => bloc.state.user);
-
-    return Tappable.scaled(
+    return WhitePillButton(
+      label: context.l10n.sharePostText,
       onTap: () => startStoryCreation(context, user),
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.lg,
-          vertical: AppSpacing.sm + AppSpacing.xxs,
-        ),
-        decoration: BoxDecoration(
-          color: AppColors.white,
-          borderRadius: BorderRadius.circular(AppSpacing.lg),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x66000000),
-              blurRadius: 16,
-              offset: Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              context.l10n.sharePostText,
-              style: context.bodyLarge?.copyWith(
-                color: AppColors.black,
-                fontWeight: AppFontWeight.semiBold,
-              ),
-            ),
-            const Gap.h(AppSpacing.sm),
-            const Icon(Icons.add, color: AppColors.black, size: 20),
-          ],
-        ),
-      ),
     );
   }
 }

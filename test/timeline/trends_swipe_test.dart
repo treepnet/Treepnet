@@ -7,6 +7,7 @@ import 'package:posts_repository/posts_repository.dart';
 import 'package:powersync_repository/powersync_repository.dart';
 import 'package:treepnet/app/app.dart';
 import 'package:treepnet/l10n/l10n.dart';
+import 'package:treepnet/navigation/navigation.dart';
 import 'package:treepnet/timeline/timeline.dart';
 import 'package:user_repository/user_repository.dart' show User;
 
@@ -99,6 +100,30 @@ void main() {
     await tester.flingFrom(page.center, const Offset(-400, 0), 1500);
     await slide(tester);
     expect(shownTab(tester), TrendsTopBar.posts);
+  });
+
+  testWidgets("a white Post pill above the bar, as the story tray's Share; "
+      'both tabs leave room for it', (tester) async {
+    await pump(tester);
+    final pill = find.byKey(const ValueKey('trendsPostPill'));
+    expect(pill, findsOneWidget);
+    expect(
+      find.descendant(of: pill, matching: find.text('Post')),
+      findsOneWidget,
+    );
+    // Centred, just above the bottom (no bar here).
+    final screen = tester.getRect(find.byType(Scaffold).first);
+    final rect = tester.getRect(pill);
+    expect(rect.center.dx, closeTo(screen.center.dx, 0.5));
+    expect(rect.bottom, closeTo(screen.bottom - 16, 0.5));
+    // The tabs see the pill's room as the bar's.
+    final inset = tester.widget<NavBarInset>(
+      find.ancestor(
+        of: find.byType(PageView),
+        matching: find.byType(NavBarInset),
+      ),
+    );
+    expect(inset.height, greaterThanOrEqualTo(screen.bottom - rect.top));
   });
 
   testWidgets("a tap on a tab's name slides there", (tester) async {

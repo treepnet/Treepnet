@@ -49,8 +49,8 @@ class BottomNavBar extends StatelessWidget {
     // The Chat tab (index 3) shows an unread-messages count badge.
     final icons = [
       for (final (index, item) in navigationBarItems.indexed)
-        index == 3
-            ? _ChatTabIcon(child: item.child ?? Icon(item.icon))
+        index == chatTab
+            ? ChatUnreadBadge(child: item.child ?? Icon(item.icon))
             : item.child ?? Icon(item.icon),
     ];
     // iOS 26/27's floating Liquid Glass capsule, icons only as before. The
@@ -60,7 +60,7 @@ class BottomNavBar extends StatelessWidget {
         padding: EdgeInsets.only(bottom: _aboveSystemButtons(context)),
         child: GlassTabBar.bottom(
           selectedIndex: navigationShell.currentIndex,
-          onTabSelected: (index) => _onTap(context, index),
+          onTabSelected: (index) => _open(context, navigationShell, index),
           tabs: [
             for (final (index, icon) in icons.indexed)
               GlassTab(
@@ -95,13 +95,38 @@ class BottomNavBar extends StatelessWidget {
 
   static const double _gapAboveButtons = 6;
 
-  void _onTap(BuildContext context, int index) {
-    final videoPlayer = VideoPlayerInheritedWidget.of(context);
+  /// The new post's tab (the bar's +: the camera page, no branch of its
+  /// own) and Chat's.
+  static const createTab = 2;
+  static const chatTab = 3;
+
+  /// Opens the new post's page, as the bar's + does, from anywhere under
+  /// the bar (Home's and the profile's +, Trends' Post).
+  static void openCreate(BuildContext context) => open(context, createTab);
+
+  /// Opens Chat, as the bar's Chat tab does, from anywhere under the bar
+  /// (Home's and the profile's chat button).
+  static void openChat(BuildContext context) => open(context, chatTab);
+
+  /// Does what a tap on the bar's tab [index] does, from anywhere under the
+  /// bar.
+  static void open(BuildContext context, int index) =>
+      _open(context, StatefulNavigationShell.of(context).widget, index);
+
+  static void _open(
+    BuildContext context,
+    StatefulNavigationShell navigationShell,
+    int index,
+  ) {
+    // (Always there in the app.)
+    final videoPlayer = VideoPlayerInheritedWidget.maybeOf(
+      context,
+    )?.videoPlayerState;
     // Never enable the swipe for the feed — it swipes its own tabs now.
     HomeProvider().togglePageView(enable: false);
     if ([0, 1, 2, 3].contains(index)) {
-      if (index case 0) videoPlayer.videoPlayerState.playFeed();
-      if (index case 1) videoPlayer.videoPlayerState.playTimeline();
+      if (index case 0) videoPlayer?.playFeed();
+      if (index case 1) videoPlayer?.playTimeline();
       if (index case 2) {
         // New post: jump to the camera page programmatically, but keep the
         // swipe DISABLED. Enabling it let a horizontal drag on New post
@@ -110,9 +135,9 @@ class BottomNavBar extends StatelessWidget {
         HomeProvider().animateToPage(0);
       }
       // Tab 3 is now Chat (no video) — make sure any player is stopped.
-      if (index case 3) videoPlayer.videoPlayerState.stopAll();
+      if (index case 3) videoPlayer?.stopAll();
     } else {
-      videoPlayer.videoPlayerState.stopAll();
+      videoPlayer?.stopAll();
     }
     if (index != 2) {
       navigationShell.goBranch(
@@ -174,9 +199,10 @@ class _ChatSessionStarterState extends State<_ChatSessionStarter> {
   Widget build(BuildContext context) => widget.child;
 }
 
-/// The Chat tab icon with a live unread-messages badge.
-class _ChatTabIcon extends StatelessWidget {
-  const _ChatTabIcon({required this.child});
+/// [child] (Chat's icon: the bar's tab, the chat buttons at the top of Home
+/// and the profile) with a live unread-messages badge.
+class ChatUnreadBadge extends StatelessWidget {
+  const ChatUnreadBadge({required this.child, super.key});
 
   final Widget child;
 

@@ -8,16 +8,17 @@ import 'package:treepnet/app/app.dart';
 import 'package:treepnet/feed/feed_mode.dart';
 import 'package:treepnet/feed/widgets/top_bar_tab.dart';
 import 'package:treepnet/l10n/l10n.dart';
+import 'package:treepnet/navigation/view/top_bar_buttons.dart';
 import 'package:treepnet/notifications/push/push_notifications.dart';
 import 'package:treepnet/notifications/view/notifications_page.dart';
 import 'package:user_repository/user_repository.dart';
 
 /// The feed's header from the design: two centered tabs — `Posts` and
-/// `Stories` — with the active one underlined, a notification bell pinned
-/// to the right and, on Posts only, the switch between the usual feed and
-/// the new one pinned to the left. While stories are switched off there is
-/// nothing to switch between, so the app's name stands in the middle in
-/// their place.
+/// `Stories` — with the active one underlined; on the right the notification
+/// bell, then the chat button; on the left the + (a new post, as on
+/// Instagram's profile) and, on Posts only, the switch between the usual
+/// feed and the new one. While stories are switched off there is nothing to
+/// switch between, so the app's name stands in the middle in their place.
 class FeedTopBar extends StatelessWidget {
   const FeedTopBar({
     required this.currentTab,
@@ -41,12 +42,20 @@ class FeedTopBar extends StatelessWidget {
   final FeedMode feedMode;
   final ValueSetter<FeedMode>? onFeedModeChanged;
 
-  /// The bell's and the switch's sides: the same width, so the tabs stay in
-  /// the middle whichever shows.
+  /// Both sides the same width, so the tabs stay in the middle: room for two
+  /// icons (the + alone on the left; the bell and chat on the right), more
+  /// with the switch beside the +.
   static const double _side = 78;
+  static const double _sideWithSwitch =
+      AppSpacing.md +
+      AppSize.iconSizeMedium +
+      AppSpacing.md +
+      FeedModeSwitch._width;
 
   @override
   Widget build(BuildContext context) {
+    final withSwitch = currentTab == 0 && onFeedModeChanged != null;
+    final side = withSwitch ? _sideWithSwitch : _side;
     return SafeArea(
       bottom: false,
       child: Container(
@@ -59,19 +68,22 @@ class FeedTopBar extends StatelessWidget {
         child: Row(
           children: [
             SizedBox(
-              width: _side,
-              child: currentTab == 0 && onFeedModeChanged != null
-                  ? Align(
-                      alignment: Alignment.centerLeft,
-                      child: Padding(
-                        padding: const EdgeInsets.only(left: AppSpacing.md),
-                        child: FeedModeSwitch(
-                          mode: feedMode,
-                          onChanged: onFeedModeChanged!,
-                        ),
+              width: side,
+              child: Padding(
+                padding: const EdgeInsets.only(left: AppSpacing.md),
+                child: Row(
+                  children: [
+                    const CreatePostButton(),
+                    if (withSwitch) ...[
+                      const Gap.h(AppSpacing.md),
+                      FeedModeSwitch(
+                        mode: feedMode,
+                        onChanged: onFeedModeChanged!,
                       ),
-                    )
-                  : null,
+                    ],
+                  ],
+                ),
+              ),
             ),
             Expanded(
               // A narrow phone shrinks the tabs a little rather than let them
@@ -101,29 +113,34 @@ class FeedTopBar extends StatelessWidget {
               ),
             ),
             SizedBox(
-              width: _side,
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: Padding(
-                  padding: const EdgeInsets.only(right: AppSpacing.md),
-                  child: Tappable.scaled(
-                    onTap: () {
-                      // Clear the badge on open. The watermark lives on the
-                      // profile row, which the count query joins, so the badge
-                      // drops without any extra refresh plumbing.
-                      unawaited(
-                        context.read<UserRepository>().markNotificationsSeen(
-                          userId: context.read<AppBloc>().state.user.id,
-                        ),
-                      );
-                      Navigator.of(context).push<void>(
-                        MaterialPageRoute(
-                          builder: (_) => const NotificationsPage(),
-                        ),
-                      );
-                    },
-                    child: const _BellIcon(),
-                  ),
+              width: side,
+              child: Padding(
+                padding: const EdgeInsets.only(right: AppSpacing.md),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    Tappable.scaled(
+                      onTap: () {
+                        // Clear the badge on open. The watermark lives on
+                        // the profile row, which the count query joins, so
+                        // the badge drops without any extra refresh
+                        // plumbing.
+                        unawaited(
+                          context.read<UserRepository>().markNotificationsSeen(
+                            userId: context.read<AppBloc>().state.user.id,
+                          ),
+                        );
+                        Navigator.of(context).push<void>(
+                          MaterialPageRoute(
+                            builder: (_) => const NotificationsPage(),
+                          ),
+                        );
+                      },
+                      child: const _BellIcon(),
+                    ),
+                    const Gap.h(AppSpacing.md),
+                    const ChatButton(),
+                  ],
                 ),
               ),
             ),

@@ -26,6 +26,7 @@ import 'package:shared/shared.dart';
 import 'package:sliver_tools/sliver_tools.dart';
 import 'package:user_repository/user_repository.dart';
 import 'package:treepnet/navigation/view/nav_bar_inset.dart';
+import 'package:treepnet/navigation/view/top_bar_buttons.dart';
 
 class UserProfilePage extends StatelessWidget {
   const UserProfilePage({
@@ -718,6 +719,13 @@ class UserProfileAppBar extends StatelessWidget {
 
   final PostSponsoredBlock? sponsoredPost;
 
+  /// The two buttons on the left of the user's own profile (+ and edit).
+  static const double _ownSideWidth =
+      AppSpacing.sm +
+      2 * AppSize.iconSizeMedium +
+      AppSpacing.lg +
+      AppSpacing.sm;
+
   @override
   Widget build(BuildContext context) {
     final isOwner = context.select((UserProfileBloc bloc) => bloc.isOwner);
@@ -745,13 +753,23 @@ class UserProfileAppBar extends StatelessWidget {
         // profile scrolls, so it never disappears.
         pinned: true,
         floating: false,
+        // The user's own: a new post (as on Instagram's profile), then
+        // edit.
+        leadingWidth: isOwner && isRoot ? _ownSideWidth : null,
         leading: isOwner && isRoot
-            ? Tappable.faded(
-                onTap: () => context.pushNamed(AppRoutes.editProfile.name),
-                child: const Icon(
-                  Icons.edit_outlined,
-                  size: AppSize.iconSizeMedium,
-                ),
+            ? Row(
+                children: [
+                  const Gap.h(AppSpacing.sm),
+                  const CreatePostButton(faded: true),
+                  const Gap.h(AppSpacing.lg),
+                  Tappable.faded(
+                    onTap: () => context.pushNamed(AppRoutes.editProfile.name),
+                    child: const Icon(
+                      Icons.edit_outlined,
+                      size: AppSize.iconSizeMedium,
+                    ),
+                  ),
+                ],
               )
             : null,
         title: Row(
@@ -780,8 +798,12 @@ class UserProfileAppBar extends StatelessWidget {
         actions: [
           if (!isOwner)
             const UserProfileActions()
-          else if (isRoot)
+          else if (isRoot) ...[
+            // Chat, then the settings.
+            const ChatButton(faded: true),
+            const Gap.h(AppSpacing.lg),
             const UserProfileSettingsButton(),
+          ],
         ],
       ),
     );
