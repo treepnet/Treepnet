@@ -81,6 +81,10 @@ const _postgrestUrl = 'https://api.treepnet.com';
 /// one request stuck on a stalled network held every change behind it.
 final _uploadHttpClient = FreshTokenClient();
 
+/// The phone's table of wishes: posts marked is_wish on the server
+/// (migration 049), which the server sends apart from `posts`.
+const wishPostsTable = 'wish_posts';
+
 class SyncConnector extends PowerSyncBackendConnector {
   /// {@macro sync_connector}
   SyncConnector(this.db, {required this.env, http.Client? uploadClient})
@@ -178,10 +182,14 @@ class SyncConnector extends PowerSyncBackendConnector {
       for (final op in transaction.crud) {
         lastOp = op;
 
-        final table = rest.from(op.table);
+        // A wish is a post marked so on the server (`wish_posts`, see the
+        // schema): made as one, and changed or deleted as its post.
+        final wish = op.table == wishPostsTable;
+        final table = rest.from(wish ? 'posts' : op.table);
         if (op.op == UpdateType.put) {
           final data = Map<String, dynamic>.of(op.opData!);
           data['id'] = op.id;
+          if (wish) data['is_wish'] = true;
           await table.upsert(data);
         } else if (op.op == UpdateType.patch) {
           await table.update(op.opData!).eq('id', op.id);

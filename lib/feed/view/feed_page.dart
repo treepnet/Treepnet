@@ -694,11 +694,17 @@ class _UploadProgressBanner extends StatelessWidget {
           final thumbnail = status.thumbnail;
           final l10n = context.l10n;
           final label = status.posted
-              ? (status.isStory ? l10n.storyPostedText : l10n.postedText)
+              ? (status.isStory
+                    ? l10n.storyPostedText
+                    : status.isWish
+                    ? l10n.wishPostedText
+                    : l10n.postedText)
               : status.waitingForNetwork
               ? l10n.waitingForNetworkText
               : status.isStory
               ? l10n.storyPostingText
+              : status.isWish
+              ? l10n.wishPostingText
               : l10n.postingText;
           return Padding(
             padding: const EdgeInsets.fromLTRB(
@@ -740,6 +746,8 @@ class _UploadProgressBanner extends StatelessWidget {
                               child: Text(
                                 status.isStory
                                     ? l10n.storyNotPublishedText
+                                    : status.isWish
+                                    ? l10n.wishNotPublishedText
                                     : l10n.postNotPublishedText,
                                 style: context.bodyMedium?.copyWith(
                                   fontWeight: AppFontWeight.semiBold,

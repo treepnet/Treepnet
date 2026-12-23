@@ -92,6 +92,7 @@ PendingPost _post(
   String id, {
   int files = 1,
   List<Map<String, dynamic>>? sources,
+  bool isWish = false,
 }) => PendingPost(
   postId: id,
   userId: _me,
@@ -101,6 +102,9 @@ PendingPost _post(
       {'url': '', 'type': '__image_media__', 'media_id': '$id-$i'},
   ],
   sources: sources ?? const [],
+  locationLat: isWish ? 35.66 : null,
+  locationLng: isWish ? 139.7 : null,
+  isWish: isWish,
 );
 
 PendingStory _story(String id, {String? url}) => PendingStory(
@@ -509,5 +513,68 @@ void main() {
     await run();
     expect(bucket.uploaded, ['p1/image_0', 's1/image_0']);
     expect(createdStories, ['s1']);
+  });
+
+  // A wish of the user's own (Plus's Wishlist) goes through the queue as a
+  // post does, and comes out a wish.
+  group('a wish', () {
+    test(
+      'created as a wish once its files are up; its banner a wish\'s',
+      () async {
+        await open(posts: [_post('w1', isWish: true)], tasks: [task('w1', 0)]);
+        await run();
+        expect(created.single.postId, 'w1');
+        expect(created.single.isWish, isTrue);
+        expect(created.single.locationLat, 35.66);
+        expect(queue.status.value?.posted, isTrue);
+        expect(queue.status.value?.isWish, isTrue);
+        expect(queue.status.value?.isStory, isFalse);
+      },
+    );
+
+    test('kept as a wish when the app closes and opens again', () async {
+      final wish = PendingPost.fromJson(
+        json.decode(json.encode(_post('w1', isWish: true).toJson()))
+            as Map<String, dynamic>,
+      );
+      expect(wish.isWish, isTrue);
+      expect(wish.copyWith(clearError: true).isWish, isTrue);
+      // One queued by a build before wishes: a post.
+      final old = _post('p1').toJson()..remove('isWish');
+      expect(PendingPost.fromJson(old).isWish, isFalse);
+    });
+
+    test('a failing one: its banner a wish\'s', () async {
+      await open(
+        posts: [_post('w1', isWish: true)],
+        tasks: [task('w1', 0, attempts: 2)],
+      );
+      bucket.failing.add('w1/image_0');
+      await run();
+      expect(queue.status.value?.failed, isTrue);
+      expect(queue.status.value?.isWish, isTrue);
+    });
+
+    test(
+      'already made (the app stopped right after): not made again',
+      () async {
+        // Its files up, the wish on the phone: the draft left behind.
+        final uploaded = _post('w1', isWish: true).withMedia([
+          {
+            'url': 'https://media.test/w1',
+            'type': '__image_media__',
+            'media_id': 'w1-0',
+          },
+        ]);
+        await open(posts: [uploaded]);
+        await db.execute('INSERT INTO wish_posts (id, user_id) VALUES (?, ?)', [
+          'w1',
+          _me,
+        ]);
+        await run();
+        expect(created, isEmpty);
+        expect(queue.pendingCountFor(_me), 0);
+      },
+    );
   });
 }

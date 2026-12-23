@@ -863,5 +863,8 @@
   "wishlistText": "Хочу посетить",
   "addToWishlistText": "Хочу посетить",
   "removeFromWishlistText": "Убрать из «Хочу посетить»",
-  "noWishlistsYetText": "Пока никто не добавил"
+  "noWishlistsYetText": "Пока никто не добавил",
+  "wishPostingText": "Добавляем в «Хочу посетить»…",
+  "wishPostedText": "Добавлено в «Хочу посетить»",
+  "wishNotPublishedText": "Не добавлено в «Хочу посетить»"
 }

@@ -55,8 +55,15 @@ class _QueuedPostPublisherState extends State<QueuedPostPublisher> {
       locationName: post.locationName,
       locationLat: post.locationLat,
       locationLng: post.locationLng,
+      isWish: post.isWish,
     );
     if (created == null) return false;
+    if (post.isWish) {
+      // On the profile's globe, where its maker was taken; the feed's own
+      // list holds posts.
+      openSnackbar(SnackbarMessage.success(title: l10nGlobal.wishPostedText));
+      return true;
+    }
     feedBloc.add(
       FeedUpdateRequested(
         update: FeedPageUpdate(newPost: created, type: PageUpdateType.create),

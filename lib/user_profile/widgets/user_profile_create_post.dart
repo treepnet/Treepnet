@@ -18,6 +18,7 @@ import 'package:treepnet/map/geo_regions.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:treepnet/map/location_picker_map.dart';
 import 'package:treepnet/stories/view/create_story_flow.dart';
+import 'package:treepnet/user_profile/widgets/profile_globe_focus.dart';
 
 class UserProfileCreatePost extends StatelessWidget {
   const UserProfileCreatePost({
@@ -55,8 +56,8 @@ class UserProfileCreatePost extends StatelessWidget {
         }
         return true;
       },
-      child: _CreateSurface(
-        builder: (onCameraTabChanged) => PickImage().customMediaPicker(
+      child: CreateSurface(
+        builder: (onCameraTabChanged, isWish) => PickImage().customMediaPicker(
           onCameraTabChanged: onCameraTabChanged,
           key: imagePickerKey,
           context: context,
@@ -65,15 +66,19 @@ class UserProfileCreatePost extends StatelessWidget {
           pickerSource: PickerSource.image,
           multiSelection: true,
           wantKeepAlive: wantKeepAlive,
-          // The Post/Story bar floats over the grid's bottom (its 52 plus
-          // the gap under it): the oldest row needs that much room to be
-          // picked. No bar while stories are switched off: posts only.
-          gridBottomPadding: AppFeatures.isOn(AppFeature.stories)
-              ? 52 + AppSpacing.md
-              : 0,
+          // The Post/Wishlist/Story bar floats over the grid's bottom (its
+          // 52 plus the gap under it): the oldest row needs that much room
+          // to be picked. No bar while wishes and stories are both switched
+          // off: posts only.
+          gridBottomPadding: CreateSurface.hasBar() ? 52 + AppSpacing.md : 0,
+          // The bar's choice when the photos are picked: a post or a wish.
           onMediaPicked: (details) => context.pushNamed(
             AppRoutes.publishPost.name,
-            extra: CreatePostProps(details: details, pickVideo: pickVideo),
+            extra: CreatePostProps(
+              details: details,
+              pickVideo: pickVideo,
+              isWish: isWish(),
+            ),
           ),
           onBackButtonTap: onBackButtonTap != null
               ? () => onBackButtonTap?.call()
@@ -84,53 +89,95 @@ class UserProfileCreatePost extends StatelessWidget {
   }
 }
 
-/// Holds the picker and, on the gallery tab only, the Post/Story row.
+/// Holds the picker and, on the gallery tab only, the Post/Wishlist/Story
+/// row — and which of Post and Wishlist is chosen.
 ///
 /// The row is hidden behind the viewfinder: the camera has its own controls
-/// down there, and two bars stacked on top of each other read as a bug.
-class _CreateSurface extends StatefulWidget {
-  const _CreateSurface({required this.builder});
+/// down there, and two bars stacked on top of each other read as a bug. Its
+/// choice still holds for a photo taken there.
+@visibleForTesting
+class CreateSurface extends StatefulWidget {
+  const CreateSurface({required this.builder, super.key});
 
-  final Widget Function(ValueChanged<bool> onCameraTabChanged) builder;
+  /// Its `isWish` says, when asked, whether a wish is being made (Wishlist
+  /// chosen) rather than a post.
+  final Widget Function(
+    ValueChanged<bool> onCameraTabChanged,
+    bool Function() isWish,
+  )
+  builder;
+
+  /// Whether the row shows: there is more than a post to make.
+  static bool hasBar() =>
+      AppFeatures.isOn(AppFeature.wishlist) ||
+      AppFeatures.isOn(AppFeature.stories);
 
   @override
-  State<_CreateSurface> createState() => _CreateSurfaceState();
+  State<CreateSurface> createState() => _CreateSurfaceState();
 }
 
-class _CreateSurfaceState extends State<_CreateSurface> {
+class _CreateSurfaceState extends State<CreateSurface> {
   bool _onCamera = false;
+
+  /// Wishlist chosen rather than Post.
+  bool _wish = false;
 
   @override
   Widget build(BuildContext context) {
+    final wishes = AppFeatures.isOnIn(context, AppFeature.wishlist);
+    final stories = AppFeatures.isOnIn(context, AppFeature.stories);
     return Stack(
       children: [
         Positioned.fill(
-          child: widget.builder((onCamera) {
-            if (_onCamera != onCamera) setState(() => _onCamera = onCamera);
-          }),
+          child: widget.builder(
+            (onCamera) {
+              if (_onCamera != onCamera) setState(() => _onCamera = onCamera);
+            },
+            // Wishes switched off since: a post.
+            () => _wish && AppFeatures.isOn(AppFeature.wishlist),
+          ),
         ),
-        if (!_onCamera && AppFeatures.isOnIn(context, AppFeature.stories))
-          const Positioned(
+        if (!_onCamera && (wishes || stories))
+          Positioned(
             left: 0,
             right: 0,
             bottom: 0,
-            child: _PostOrStoryBar(),
+            child: _CreateKindBar(
+              wish: _wish && wishes,
+              onWish: wishes ? (wish) => setState(() => _wish = wish) : null,
+              withStory: stories,
+            ),
           ),
       ],
     );
   }
 }
 
-/// The two things "+" can make, floating over the grid.
+/// The things "+" can make, floating over the grid.
 ///
-/// Post is where you already are; Story hands off to the story camera — the
-/// same one the feed's Share button opens, so the two entry points cannot
-/// drift apart.
-class _PostOrStoryBar extends StatelessWidget {
-  const _PostOrStoryBar();
+/// Post and Wishlist are chosen here: the same photos, the same page after
+/// them, a post or a wish of one's own at the end. Story hands off to the
+/// story camera — the same one the feed's Share button opens, so the two
+/// entry points cannot drift apart.
+class _CreateKindBar extends StatelessWidget {
+  const _CreateKindBar({
+    required this.wish,
+    required this.onWish,
+    required this.withStory,
+  });
+
+  /// Wishlist is chosen, not Post.
+  final bool wish;
+
+  /// Chooses Wishlist (true) or Post; null without wishes (no Wishlist).
+  final ValueChanged<bool>? onWish;
+
+  /// Story is offered too.
+  final bool withStory;
 
   @override
   Widget build(BuildContext context) {
+    final onWish = this.onWish;
     return SafeArea(
       top: false,
       child: Padding(
@@ -154,20 +201,32 @@ class _PostOrStoryBar extends StatelessWidget {
                   children: [
                     Expanded(
                       child: _ModeLabel(
+                        key: const Key('createKindPost'),
                         label: context.l10n.postText,
-                        selected: true,
+                        selected: !wish,
+                        onTap: onWish == null ? null : () => onWish(false),
                       ),
                     ),
-                    Expanded(
-                      child: _ModeLabel(
-                        label: context.l10n.storyText,
-                        selected: false,
-                        onTap: () {
-                          final user = context.read<AppBloc>().state.user;
-                          startStoryCreation(context, user);
-                        },
+                    if (onWish != null)
+                      Expanded(
+                        child: _ModeLabel(
+                          key: const Key('createKindWish'),
+                          label: context.l10n.wishlistText,
+                          selected: wish,
+                          onTap: () => onWish(true),
+                        ),
                       ),
-                    ),
+                    if (withStory)
+                      Expanded(
+                        child: _ModeLabel(
+                          label: context.l10n.storyText,
+                          selected: false,
+                          onTap: () {
+                            final user = context.read<AppBloc>().state.user;
+                            startStoryCreation(context, user);
+                          },
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -180,7 +239,12 @@ class _PostOrStoryBar extends StatelessWidget {
 }
 
 class _ModeLabel extends StatelessWidget {
-  const _ModeLabel({required this.label, required this.selected, this.onTap});
+  const _ModeLabel({
+    required this.label,
+    required this.selected,
+    this.onTap,
+    super.key,
+  });
 
   final String label;
   final bool selected;
@@ -208,10 +272,15 @@ class CreatePostProps {
     required this.details,
     this.pickVideo = false,
     this.locationSeed,
+    this.isWish = false,
   });
 
   final SelectedImagesDetails details;
   final bool pickVideo;
+
+  /// A wish of the user's own (Plus's Wishlist), not a post: made the same
+  /// way, then shown on their profile's globe.
+  final bool isWish;
 
   /// Place to pre-fill, when the flow started from a spot on the map instead
   /// of from the create tab. Null means "ask for one".
@@ -328,16 +397,23 @@ class _CreatePostPageState extends State<CreatePostPage> {
   Future<void> _onShareTap() async {
     if (_sharing) return;
     // A named location is required — it's what colors the profile travel map
-    // and what everyone sees on the pin.
+    // and what everyone sees on the pin. A wish is its spot.
+    final isWish = widget.props.isWish;
     if (_region == null ||
-        ((_placeName ?? '').trim().isEmpty && !_wholeRegion)) {
+        ((_placeName ?? '').trim().isEmpty && !_wholeRegion) ||
+        (isWish && (_lat == null || _lng == null))) {
       setState(() => _locationError = true);
       return;
     }
     _sharing = true;
 
     void goHome() {
-      if (!widget.props.pickVideo) {
+      if (isWish) {
+        // The Profile tab (processPostMedia), its globe turned to the spot,
+        // where the wish's pin shows once its photos are up.
+        HomeProvider().animateToPage(1);
+        ProfileGlobeFocus.show(_lat!, _lng!);
+      } else if (!widget.props.pickVideo) {
         HomeProvider().animateToPage(1);
         FeedPageController().showNewPost();
       }
@@ -367,6 +443,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
               : '${region.name}, ${region.countryName}',
           locationLat: _lat,
           locationLng: _lng,
+          isWish: isWish,
         ),
       );
       goHome.call();

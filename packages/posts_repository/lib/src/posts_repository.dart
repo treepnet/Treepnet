@@ -85,6 +85,7 @@ class PostsRepository implements PostsBaseRepository {
     String? locationName,
     double? locationLat,
     double? locationLng,
+    bool isWish = false,
   }) => _databaseClient.createPost(
     id: id,
     caption: caption,
@@ -95,6 +96,7 @@ class PostsRepository implements PostsBaseRepository {
     locationName: locationName,
     locationLat: locationLat,
     locationLng: locationLng,
+    isWish: isWish,
   );
 
   /// Broadcasts the exact `(lat, lng)` of every post by [userId] that has a

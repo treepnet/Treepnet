@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +15,7 @@ import 'package:treepnet/l10n/l10n.dart';
 import 'package:treepnet/map/geo_regions.dart';
 import 'package:treepnet/map/globe_view.dart';
 import 'package:treepnet/navigation/view/nav_bar_inset.dart';
+import 'package:treepnet/user_profile/widgets/profile_globe_focus.dart';
 import 'package:treepnet/user_profile/widgets/profile_photo_globe.dart';
 import 'package:treepnet/user_profile/widgets/user_profile_travel_map.dart';
 import 'package:user_repository/user_repository.dart';
@@ -411,5 +413,82 @@ void main() {
       verifyNever(() => posts.wishlistGlobeOf(userId: any(named: 'userId')));
       await tester.pump(const Duration(seconds: 1));
     });
+  });
+
+  // Plus's Wishlist made a wish: the Profile tab's own globe turns to it,
+  // its globe tab brought forward, where the wish's pin is about to show.
+  group('a wish just made', () {
+    const tokyo = (lat: 35.66, lng: 139.7);
+
+    setUp(() {
+      // The profile on screen is the user's own.
+      whenListen(
+        harness.app,
+        const Stream<AppState>.empty(),
+        initialState: const AppState.authenticated(User(id: 'author')),
+      );
+      addTearDown(ProfileGlobeFocus.take);
+    });
+
+    Future<void> fly(WidgetTester tester) async {
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    void expectAt(WidgetTester tester, ({double lat, double lng}) spot) {
+      final center = view(tester).controller!.center;
+      expect(center.lat, closeTo(spot.lat, 0.01));
+      expect(center.lng, closeTo(spot.lng, 0.01));
+    }
+
+    testWidgets('on the Posts tab: the globe tab, turned to it, near enough '
+        'for its pin', (tester) async {
+      await pump(tester);
+      await answer(tester, posted: _pins, visited: const {'TR-34': 1});
+      final tabs = DefaultTabController.of(
+        tester.element(find.byType(TabBarView)),
+      )..index = 1;
+      await tester.pump(const Duration(seconds: 1));
+      final zoom = view(tester).controller!.zoom;
+
+      ProfileGlobeFocus.show(tokyo.lat, tokyo.lng);
+      await fly(tester);
+      expect(tabs.index, 0);
+      expectAt(tester, tokyo);
+      expect(view(tester).controller!.zoom, greaterThan(zoom));
+      expect(ProfileGlobeFocus.request.value, isNull, reason: 'taken');
+    });
+
+    testWidgets('asked for before the profile was built: taken once it is', (
+      tester,
+    ) async {
+      ProfileGlobeFocus.show(tokyo.lat, tokyo.lng);
+      await pump(tester);
+      await answer(tester, posted: _pins, visited: const {'TR-34': 1});
+      await fly(tester);
+      expectAt(tester, tokyo);
+      expect(ProfileGlobeFocus.request.value, isNull);
+    });
+
+    testWidgets(
+      "someone else's profile: left waiting, the globe where it was",
+      (tester) async {
+        whenListen(
+          harness.app,
+          const Stream<AppState>.empty(),
+          initialState: const AppState.authenticated(User(id: 'me')),
+        );
+        await pump(tester);
+        await answer(tester, posted: _pins, visited: const {'TR-34': 1});
+        await fly(tester);
+        final before = view(tester).controller!.center;
+
+        ProfileGlobeFocus.show(tokyo.lat, tokyo.lng);
+        await fly(tester);
+        expect(view(tester).controller!.center, before);
+        expect(ProfileGlobeFocus.request.value, tokyo);
+      },
+    );
   });
 }

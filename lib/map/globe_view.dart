@@ -245,6 +245,11 @@ class GlobeController extends ChangeNotifier {
   void moveTo(double lat, double lng, {double? zoom, bool animate = false}) =>
       _view?._moveTo(lat, lng, flatZoom: zoom, animate: animate);
 
+  /// Flies to [lat]/[lng], near enough that the pins there show each on its
+  /// own (as a tap on a region's merged pin does), and no longer turns to
+  /// face the person's travels when they arrive.
+  void flyToPin(double lat, double lng) => _view?._flyToPin(lat, lng);
+
   /// Zooms by [levels] flat-map zoom levels (each one doubles the scale).
   void zoomBy(double levels) =>
       _view?._zoomBy(math.pow(2, levels).toDouble());
@@ -1306,9 +1311,13 @@ class _GlobeViewState extends State<GlobeView>
 
   /// Flies in to where [group]'s pins show one by one.
   void _flyInto(_PinGroup group) {
-    _stopMotion();
     final c = group.latLng;
-    _panTarget = (lon: c.lng, lat: c.lat);
+    _flyToPin(c.lat, c.lng);
+  }
+
+  void _flyToPin(double lat, double lng) {
+    _stopMotion(); // and no turning to the travels after this
+    _panTarget = (lon: lng, lat: lat);
     _zoomTarget = _clampZoom(math.max(_cam.zoom, _pinsSplitZoom));
     _ensureTicking();
     _cam.changed(); // listeners learn at once that a flight has begun

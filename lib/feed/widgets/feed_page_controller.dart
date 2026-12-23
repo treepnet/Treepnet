@@ -121,6 +121,7 @@ class FeedPageController extends ChangeNotifier {
     String? locationName,
     double? locationLat,
     double? locationLng,
+    bool isWish = false,
   }) async {
     final queue = _context.read<MediaUploadQueue>();
     final userId = _context.read<UserRepository>().currentUserId;
@@ -129,9 +130,16 @@ class FeedPageController extends ChangeNotifier {
     final isReel =
         selectedFiles.length == 1 && selectedFiles.every((e) => !e.isThatImage);
     final navigateToReelPage = isReel;
-    StatefulNavigationShell.of(
-      _context,
-    ).goBranch(navigateToReelPage ? 3 : 0, initialLocation: true);
+    // A wish: the Profile tab, at its own profile, whose globe turns to it
+    // (ProfileGlobeFocus).
+    StatefulNavigationShell.of(_context).goBranch(
+      isWish
+          ? 4
+          : navigateToReelPage
+          ? 3
+          : 0,
+      initialLocation: true,
+    );
     if (pickVideo) {
       VideoPlayerInheritedWidget.of(_context).videoPlayerState.playReels();
     }
@@ -156,6 +164,7 @@ class FeedPageController extends ChangeNotifier {
         locationName: locationName,
         locationLat: locationLat,
         locationLng: locationLng,
+        isWish: isWish,
       );
     } catch (error, stackTrace) {
       logE('Failed to queue post', error: error, stackTrace: stackTrace);

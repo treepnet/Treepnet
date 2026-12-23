@@ -3266,6 +3266,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No one has added it yet'**
   String get noWishlistsYetText;
+
+  /// No description provided for @wishPostingText.
+  ///
+  /// In en, this message translates to:
+  /// **'Adding to your wishlist…'**
+  String get wishPostingText;
+
+  /// No description provided for @wishPostedText.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to your wishlist'**
+  String get wishPostedText;
+
+  /// No description provided for @wishNotPublishedText.
+  ///
+  /// In en, this message translates to:
+  /// **'Not added to your wishlist'**
+  String get wishNotPublishedText;
 }
 
 class _AppLocalizationsDelegate

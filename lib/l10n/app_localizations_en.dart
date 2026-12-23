@@ -1926,4 +1926,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get noWishlistsYetText => 'No one has added it yet';
+
+  @override
+  String get wishPostingText => 'Adding to your wishlist…';
+
+  @override
+  String get wishPostedText => 'Added to your wishlist';
+
+  @override
+  String get wishNotPublishedText => 'Not added to your wishlist';
 }

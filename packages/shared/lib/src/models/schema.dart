@@ -103,6 +103,31 @@ const schema = Schema([
       Index('created', [IndexedColumn('created_at')]),
     ],
   ),
+  // Wishes: a wishlist entry of one's own, made on Plus as a post is (photos,
+  // a description, a place). On the server each is a post marked is_wish
+  // (migration 049); the server sends them as this table (sync-config), and
+  // the upload sends a new one back to `posts` marked so. Kept apart, every
+  // list of posts on the phone — feed, grid, counts, travel map — leaves
+  // them out without a word. Its likes, comments and counts are a post's.
+  Table(
+    'wish_posts',
+    [
+      Column.text('user_id'),
+      Column.text('created_at'),
+      Column.text('caption'),
+      Column.text('updated_at'),
+      Column.text('media'),
+      Column.text('location'),
+      Column.text('location_country'),
+      Column.text('location_region'),
+      Column.text('location_name'),
+      Column.real('location_lat'),
+      Column.real('location_lng'),
+    ],
+    indexes: [
+      Index('user', [IndexedColumn('user_id'), IndexedColumn('created_at')]),
+    ],
+  ),
   // A post's likes and comments, counted by the server: the phone no longer
   // has everyone's likes and comments to count. `id` is the post id;
   // `wishlists_count` is how many have it on their wishlist (migration 048).

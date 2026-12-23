@@ -161,6 +161,7 @@ class PendingPost {
     this.locationName,
     this.locationLat,
     this.locationLng,
+    this.isWish = false,
   });
 
   factory PendingPost.fromJson(Map<String, dynamic> json) {
@@ -186,6 +187,8 @@ class PendingPost {
       locationName: json['locationName'] as String?,
       locationLat: (json['locationLat'] as num?)?.toDouble(),
       locationLng: (json['locationLng'] as num?)?.toDouble(),
+      // Queued by a build before wishes: a post.
+      isWish: json['isWish'] == true,
     );
   }
 
@@ -211,6 +214,9 @@ class PendingPost {
   final double? locationLat;
   final double? locationLng;
 
+  /// A wish of the user's own (Plus's Wishlist), not a post: created as one.
+  final bool isWish;
+
   PendingPost withMedia(List<Map<String, dynamic>> media) =>
       copyWith(media: media);
 
@@ -234,6 +240,7 @@ class PendingPost {
       locationName: locationName,
       locationLat: locationLat,
       locationLng: locationLng,
+      isWish: isWish,
     );
   }
 
@@ -252,6 +259,7 @@ class PendingPost {
       'locationName': locationName,
       'locationLat': locationLat,
       'locationLng': locationLng,
+      'isWish': isWish,
     };
   }
 }
@@ -361,6 +369,7 @@ class PostPublishStatus {
     this.failed = false,
     this.posted = false,
     this.isStory = false,
+    this.isWish = false,
     this.waitingForNetwork = false,
   });
 
@@ -369,6 +378,9 @@ class PostPublishStatus {
 
   /// A story, not a post: the banner says so.
   final bool isStory;
+
+  /// A wish of the user's own, not a post: the banner says so.
+  final bool isWish;
 
   /// Its files couldn't reach the server (no connection): they go once it is
   /// back, and the banner says it is waiting for the network.
@@ -706,6 +718,7 @@ class MediaUploadQueue {
     String? locationName,
     double? locationLat,
     double? locationLng,
+    bool isWish = false,
   }) async {
     final dir = await _postDir(postId);
     if (!dir.existsSync()) dir.createSync(recursive: true);
@@ -741,6 +754,7 @@ class MediaUploadQueue {
         locationName: locationName,
         locationLat: locationLat,
         locationLng: locationLng,
+        isWish: isWish,
       ),
     );
     shared.logI('MediaUploadQueue: Queued post $postId (${files.length} files).');
@@ -1192,6 +1206,7 @@ class MediaUploadQueue {
       progress: progress.clamp(0.03, 0.95),
       thumbnail: await _thumbnailFor(draft.postId, draft.thumbnailPath),
       failed: failed,
+      isWish: draft.isWish,
       waitingForNetwork: _offline && !failed && tasks.isNotEmpty,
     );
   }
@@ -1208,13 +1223,14 @@ class MediaUploadQueue {
   }
 
   /// Shows "Posted" for the post or story [id] for a moment.
-  void _showPosted(String id, {bool isStory = false}) {
+  void _showPosted(String id, {bool isStory = false, bool isWish = false}) {
     _posted = PostPublishStatus(
       id: id,
       progress: 1,
       thumbnail: _thumbnails[id],
       posted: true,
       isStory: isStory,
+      isWish: isWish,
     );
     _postedTimer?.cancel();
     _postedTimer = Timer(const Duration(milliseconds: 1500), () {
@@ -1359,10 +1375,12 @@ class MediaUploadQueue {
       if (uploading.contains(draft.postId)) continue;
       if (draft.sources.isNotEmpty || draft.error != null) continue;
 
-      // Already created (e.g. the app stopped right after creating it).
+      // Already created (e.g. the app stopped right after creating it), as
+      // a post or a wish.
       final exists =
           await _db.getOptional(
-            'SELECT id FROM posts WHERE id = ?',
+            'SELECT id FROM posts WHERE id = ?1 '
+            'UNION ALL SELECT id FROM wish_posts WHERE id = ?1',
             [draft.postId],
           ) !=
           null;
@@ -1385,7 +1403,7 @@ class MediaUploadQueue {
 
       try {
         if (await creator(draft.withMedia(media))) {
-          _showPosted(draft.postId);
+          _showPosted(draft.postId, isWish: draft.isWish);
           await _removeDraft(draft.postId);
           shared.logI('MediaUploadQueue: Created queued post ${draft.postId}.');
         }

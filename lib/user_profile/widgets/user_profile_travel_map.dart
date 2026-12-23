@@ -12,6 +12,7 @@ import 'package:treepnet/l10n/l10n.dart';
 import 'package:treepnet/map/map.dart';
 import 'package:treepnet/navigation/tab_reselect.dart';
 import 'package:treepnet/navigation/view/nav_bar_inset.dart';
+import 'package:treepnet/user_profile/widgets/profile_globe_focus.dart';
 import 'package:treepnet/user_profile/widgets/profile_photo_globe.dart';
 import 'package:treepnet/user_profile/widgets/profile_pull_refresh.dart';
 
@@ -84,6 +85,7 @@ class _UserProfileTravelMapState extends State<UserProfileTravelMap>
   @override
   void dispose() {
     widget.refresh?.remove(_askWishesAgain);
+    ProfileGlobeFocus.request.removeListener(_onFocusRequest);
     _overlapHandle?.removeListener(_onOverlapChanged);
     _reselect?.cancel();
     _globeController.dispose();
@@ -135,6 +137,35 @@ class _UserProfileTravelMapState extends State<UserProfileTravelMap>
         _globeController.reset();
       }
     });
+    // A wish just made: shown where it is (once this is built, for one
+    // asked for before).
+    ProfileGlobeFocus.request.addListener(_onFocusRequest);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _onFocusRequest());
+  }
+
+  /// A spot asked for ([ProfileGlobeFocus]): on the Profile tab's own
+  /// profile, its globe tab brought forward and the globe flown there.
+  void _onFocusRequest() {
+    if (!mounted || ProfileGlobeFocus.request.value == null) return;
+    final own = widget.userId == context.read<AppBloc>().state.user.id;
+    if (!own || !(ModalRoute.of(context)?.isFirst ?? false)) return;
+    final spot = ProfileGlobeFocus.take()!;
+    DefaultTabController.maybeOf(context)?.animateTo(0);
+    _flyTo(spot);
+  }
+
+  /// Flies the globe to [spot] once it is laid out (it may only just have
+  /// been built), trying for [frames] more frames at most.
+  void _flyTo(({double lat, double lng}) spot, [int frames = 120]) {
+    if (!mounted) return;
+    if (_globeController.isLaidOut) {
+      _globeController.flyToPin(spot.lat, spot.lng);
+      return;
+    }
+    if (frames <= 0) return;
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) => _flyTo(spot, frames - 1))
+      ..scheduleFrame();
   }
 
   @override

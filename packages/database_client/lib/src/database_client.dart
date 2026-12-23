@@ -419,7 +419,9 @@ abstract class PostsBaseRepository {
     PostOrder order = PostOrder.newest,
   });
 
-  /// Create a new post with provided details.
+  /// Create a new post with provided details; a wish of the user's own
+  /// instead, [isWish] (a post marked so on the server, kept on the phone as
+  /// `wish_posts`: no list of posts shows it).
   Future<Post?> createPost({
     required String id,
     required String caption,
@@ -430,6 +432,7 @@ abstract class PostsBaseRepository {
     String? locationName,
     double? locationLat,
     double? locationLng,
+    bool isWish = false,
   });
 
   /// Returns a real-time stream mapping each ISO 3166-2 region code to the
@@ -936,12 +939,14 @@ WHERE p.id = ?''',
     String? locationName,
     double? locationLat,
     double? locationLng,
+    bool isWish = false,
   }) async {
     if (currentUserId == null) return null;
+    final table = isWish ? wishPostsTable : 'posts';
     final result = await Future.wait([
       _powerSyncRepository.db().execute(
         '''
-    INSERT INTO posts(id, user_id, caption, media, location, location_country, location_region, location_name, location_lat, location_lng, created_at)
+    INSERT INTO $table(id, user_id, caption, media, location, location_country, location_region, location_name, location_lat, location_lng, created_at)
     VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     RETURNING *
     ''',
@@ -1157,15 +1162,7 @@ SELECT * FROM profiles WHERE id = ?
             // query: that would lose every pin.
             '''
     SELECT id, location_lat, location_lng, location_name,
-      CASE WHEN json_valid(media) AND ${_postReadySql('posts')} THEN
-        NULLIF(CASE json_extract(media, '\$[0].type')
-          WHEN '__video_media__' THEN json_extract(media, '\$[0].first_frame_url')
-          ELSE COALESCE(
-            NULLIF(json_extract(media, '\$[0].thumb_url'), ''),
-            json_extract(media, '\$[0].url'))
-        END, '')
-      END AS thumb,
-      CASE WHEN json_valid(media) THEN json_array_length(media) END AS photos
+      ${_pinThumbSql('posts')} AS thumb, $_pinPhotosSql AS photos
     FROM posts
     WHERE user_id = ?1 AND location_lat IS NOT NULL AND location_lng IS NOT NULL
       AND ${_visibleAuthorSql('?1')}
@@ -1189,6 +1186,24 @@ SELECT * FROM profiles WHERE id = ?
                 ),
             ],
           );
+
+  /// A pin's small picture from its post's media, as the server's
+  /// post_thumb: the first photo's thumbnail (a video's first frame); none
+  /// for bad media JSON, or files still on another phone only.
+  String _pinThumbSql(String postsTable) =>
+      '''
+      CASE WHEN json_valid(media) AND ${_postReadySql(postsTable)} THEN
+        NULLIF(CASE json_extract(media, '\$[0].type')
+          WHEN '__video_media__' THEN json_extract(media, '\$[0].first_frame_url')
+          ELSE COALESCE(
+            NULLIF(json_extract(media, '\$[0].thumb_url'), ''),
+            json_extract(media, '\$[0].url'))
+        END, '')
+      END''';
+
+  /// How many photos a pin's post has (null for bad media JSON).
+  static const _pinPhotosSql =
+      'CASE WHEN json_valid(media) THEN json_array_length(media) END';
 
   @override
   Stream<List<({double lat, double lng, String? name})>> storyPointsOf({
@@ -3910,17 +3925,33 @@ WHERE user_id = ?1 AND story_id = ?2 AND region_iso = ?3
   @override
   Stream<TravelMap> wishlistGlobeOf({required String userId}) {
     if (!_uuidShape.hasMatch(userId)) return const Stream.empty();
+    // The user's own wishes too, on their own globe: one just made shows at
+    // once, before the server has it (its photos are up before it is made).
+    final own = userId == currentUserId;
     return _powerSyncRepository
         .db()
         // The user's own rows (the only ones on the phone): a change to them
         // asks the server again. Anyone else's globe is asked for once.
         .watch(
-          'SELECT post_id FROM wishlists WHERE user_id = ?1 ORDER BY post_id',
+          '''
+    SELECT post_id AS id, NULL AS location_lat, NULL AS location_lng,
+      NULL AS location_name, NULL AS location_region, NULL AS thumb,
+      NULL AS photos, NULL AS created_at
+    FROM wishlists WHERE user_id = ?1
+    ${own ? '''
+    UNION ALL
+    SELECT id, location_lat, location_lng, location_name, location_region,
+      ${_pinThumbSql(wishPostsTable)}, $_pinPhotosSql, created_at
+    FROM $wishPostsTable
+    WHERE user_id = ?1 AND location_lat IS NOT NULL
+      AND location_lng IS NOT NULL''' : ''}
+    ORDER BY created_at DESC, id
+    ''',
           parameters: [userId],
         )
-        .map((rows) => [for (final row in rows) row['post_id'] as String?])
-        .distinct(listEquals)
-        .asyncMap((_) async {
+        .map((rows) => [for (final row in rows) Map<String, Object?>.of(row)])
+        .distinct(_sameRows)
+        .asyncMap((local) async {
           final rows = await _powerSyncRepository
               .postgrest()
               .rpc<List<dynamic>>(
@@ -3928,10 +3959,62 @@ WHERE user_id = ?1 AND story_id = ?2 AND region_iso = ?3
                 params: {'p_user': userId},
               );
           final row = rows.whereType<Map<String, dynamic>>().firstOrNull;
-          return row == null
-              ? const TravelMap(regions: {}, pins: [])
-              : TravelMap.fromRow(row);
+          return _withOwnWishes(
+            row == null
+                ? const TravelMap(regions: {}, pins: [])
+                : TravelMap.fromRow(row),
+            local,
+          );
         });
+  }
+
+  static bool _sameRows(
+    List<Map<String, Object?>> a,
+    List<Map<String, Object?>> b,
+  ) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!mapEquals(a[i], b[i])) return false;
+    }
+    return true;
+  }
+
+  /// [server]'s wishlist globe with the user's own wishes on the phone it
+  /// hasn't got yet (just made, on their way up) — newest first, ahead of
+  /// the rest, each counted in its region. [local] holds them among the
+  /// wishlist's rows (those with a spot).
+  static TravelMap _withOwnWishes(
+    TravelMap server,
+    List<Map<String, Object?>> local,
+  ) {
+    final known = {for (final pin in server.pins) pin.postId};
+    final regions = {...server.regions};
+    final mine = <TravelPin>[];
+    for (final row in local) {
+      final id = row['id'];
+      final lat = row['location_lat'];
+      final lng = row['location_lng'];
+      if (id is! String || lat is! num || lng is! num || known.contains(id)) {
+        continue;
+      }
+      mine.add((
+        postId: id,
+        lat: lat.toDouble(),
+        lng: lng.toDouble(),
+        name: row['location_name'] as String?,
+        thumb: switch (row['thumb']) {
+          final String url => url,
+          _ => null,
+        },
+        photos: pinPhotos(row['photos']),
+      ));
+      if (row['location_region'] case final String region
+          when region.isNotEmpty) {
+        regions[region] = (regions[region] ?? 0) + 1;
+      }
+    }
+    if (mine.isEmpty) return server;
+    return TravelMap(regions: regions, pins: [...mine, ...server.pins]);
   }
 
   /// From the server, as [getPostLikers]: the phone keeps only the user's

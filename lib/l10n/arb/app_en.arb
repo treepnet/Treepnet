@@ -993,5 +993,8 @@
   "wishlistText": "Wishlist",
   "addToWishlistText": "Add to wishlist",
   "removeFromWishlistText": "Remove from wishlist",
-  "noWishlistsYetText": "No one has added it yet"
+  "noWishlistsYetText": "No one has added it yet",
+  "wishPostingText": "Adding to your wishlist…",
+  "wishPostedText": "Added to your wishlist",
+  "wishNotPublishedText": "Not added to your wishlist"
 }

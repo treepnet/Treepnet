@@ -1960,4 +1960,13 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get noWishlistsYetText => 'Пока никто не добавил';
+
+  @override
+  String get wishPostingText => 'Добавляем в «Хочу посетить»…';
+
+  @override
+  String get wishPostedText => 'Добавлено в «Хочу посетить»';
+
+  @override
+  String get wishNotPublishedText => 'Не добавлено в «Хочу посетить»';
 }
