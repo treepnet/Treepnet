@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:app_ui/app_ui.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -9,6 +11,15 @@ import 'package:treepnet/app/services/pager.dart';
 import 'package:treepnet/l10n/l10n.dart';
 import 'package:treepnet/settings/view/referral_badge.dart';
 import 'package:user_repository/user_repository.dart';
+
+/// Opens who liked the post [postId] (as a tap on a like count does).
+void openLikers(BuildContext context, {required String postId}) {
+  unawaited(
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => PostLikersPage(postId: postId)),
+    ),
+  );
+}
 
 /// {@template post_likers_page}
 /// The list of everyone who liked a post, opened by tapping the post's likes

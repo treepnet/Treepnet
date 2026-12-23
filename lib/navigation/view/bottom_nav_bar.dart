@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:app_ui/app_ui.dart';
 import 'package:flutter/foundation.dart';
@@ -55,20 +56,42 @@ class BottomNavBar extends StatelessWidget {
     return _ChatSessionStarter(
       child: Padding(
         padding: EdgeInsets.only(bottom: _aboveSystemButtons(context)),
-        child: GlassTabBar.bottom(
-          selectedIndex: selected < 0 ? 0 : selected,
-          onTabSelected: (index) =>
-              _open(context, navigationShell, tabs[index]),
-          tabs: [
-            for (final item in shown)
-              GlassTab(
-                icon: item.child ?? Icon(item.icon),
-                semanticLabel: item.label,
-              ),
-          ],
+        child: LayoutBuilder(
+          builder: (context, constraints) => GlassTabBar.bottom(
+            // Only as wide as its tabs need: as far apart as the five were.
+            horizontalPadding: sidePadding(
+              constraints.maxWidth,
+              tabCount: shown.length,
+            ),
+            selectedIndex: selected < 0 ? 0 : selected,
+            onTabSelected: (index) =>
+                _open(context, navigationShell, tabs[index]),
+            tabs: [
+              for (final item in shown)
+                GlassTab(
+                  icon: item.child ?? Icon(item.icon),
+                  semanticLabel: item.label,
+                ),
+            ],
+          ),
         ),
       ),
     );
+  }
+
+  /// GlassTabBar.bottom's own room at either side of its capsule, which then
+  /// spanned the screen.
+  static const double _glassSidePadding = 20;
+
+  /// The tabs the bar had (Home, Trends, +, Chat, the profile).
+  static const int _tabsBefore = 5;
+
+  /// The room at either side of the capsule on a screen [width] wide, so
+  /// that [tabCount] tabs are as wide, and their icons as far apart, as the
+  /// five were across it: the capsule narrower, in the middle.
+  static double sidePadding(double width, {required int tabCount}) {
+    final perTab = (width - 2 * _glassSidePadding) / _tabsBefore;
+    return math.max(_glassSidePadding, (width - perTab * tabCount) / 2);
   }
 
   /// The glass bar always keeps 20 below its capsule and, unlike the

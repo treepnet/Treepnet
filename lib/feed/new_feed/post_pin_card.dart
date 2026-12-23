@@ -7,6 +7,7 @@ import 'package:instagram_blocks_ui/instagram_blocks_ui.dart';
 import 'package:shared/shared.dart';
 import 'package:treepnet/app/features/app_features.dart';
 import 'package:treepnet/feed/new_feed/pin_card_place.dart';
+import 'package:treepnet/feed/post/view/post_likers_page.dart';
 import 'package:treepnet/feed/post/widgets/post_popup_dialog.dart'
     show LikeAnimatedIcon;
 import 'package:treepnet/feed/post/widgets/post_wishlist.dart';
@@ -38,6 +39,7 @@ class PostPinCard extends StatelessWidget {
     this.onShareTap,
     this.onCommentsTap,
     this.onSaveTap,
+    this.onDeleteTap,
     this.wishlist,
     this.showAuthor = false,
     this.onAuthorTap,
@@ -75,6 +77,10 @@ class PostPinCard extends StatelessWidget {
   final VoidCallback? onShareTap;
   final VoidCallback? onCommentsTap;
   final VoidCallback? onSaveTap;
+
+  /// The user's own post: its Delete, last of the buttons (see
+  /// `deletePostAsked`); none without.
+  final VoidCallback? onDeleteTap;
 
   /// The wishlist button, after the like (see [wishlistButtonOf]); none
   /// without.
@@ -345,6 +351,9 @@ class PostPinCard extends StatelessWidget {
                           countSize: countSize,
                           color: isLiked ? AppColors.red : null,
                           count: likesCount,
+                          // Who liked it, as the feed's count opens.
+                          onCountTap: () =>
+                              openLikers(context, postId: block.id),
                         ),
                         if (wishlist case final wishlist?)
                           _button(
@@ -391,6 +400,15 @@ class PostPinCard extends StatelessWidget {
                             isBookmarked
                                 ? Assets.icons.savedFilled
                                 : Assets.icons.savedLined,
+                            size: icon,
+                            countSize: countSize,
+                          ),
+                        if (onDeleteTap case final onDeleteTap?)
+                          _button(
+                            context,
+                            'Delete',
+                            onDeleteTap,
+                            Assets.icons.trash,
                             size: icon,
                             countSize: countSize,
                           ),

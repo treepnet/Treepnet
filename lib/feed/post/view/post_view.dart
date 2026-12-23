@@ -14,6 +14,7 @@ import 'package:treepnet/user_profile/user_profile.dart';
 import 'package:treepnet/feed/new_feed/feed_post_globe.dart';
 import 'package:treepnet/feed/new_feed/feed_post_line.dart';
 import 'package:treepnet/feed/new_feed/feed_post_place.dart';
+import 'package:treepnet/feed/new_feed/pin_card_delete.dart';
 import 'package:go_router/go_router.dart';
 import 'package:instagram_blocks_ui/instagram_blocks_ui.dart' hide VideoPlayer;
 import 'package:posts_repository/posts_repository.dart';
@@ -239,6 +240,11 @@ class _PostLargeViewState extends State<PostLargeView> {
                 onCommentsTap: (block) =>
                     _openComments(context, showFullSized: true, block: block),
                 onSaveTap: () => bloc.add(const PostBookmarkRequested()),
+                // The user's own post: Delete, after Share (asked first, as
+                // the menu asks). A wish has its own menu.
+                onDeleteTap: counts.owner && !widget.block.isWish
+                    ? () => deletePostAsked(context, block: widget.block)
+                    : null,
                 authorPlaces: authorPlaces,
               ),
             )

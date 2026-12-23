@@ -10,6 +10,7 @@ import 'package:posts_repository/posts_repository.dart';
 import 'package:shared/shared.dart' hide NumDurationExtension;
 import 'package:treepnet/app/app.dart';
 import 'package:treepnet/comments/comments.dart';
+import 'package:treepnet/feed/new_feed/pin_card_delete.dart';
 import 'package:treepnet/feed/new_feed/pin_card_place.dart';
 import 'package:treepnet/feed/new_feed/post_pin_card.dart';
 import 'package:treepnet/feed/post/post.dart';
@@ -41,6 +42,9 @@ class TrendsGlobeView extends StatefulWidget {
 class _TrendsGlobeViewState extends State<TrendsGlobeView>
     with TickerProviderStateMixin {
   TrendsGlobe _globeData = TrendsGlobe.empty;
+
+  /// The user's own posts deleted from here (see [_delete]).
+  final _deleted = <String>{};
 
   /// Asked of the server at least once (answered or failed).
   bool _loaded = false;
@@ -146,8 +150,18 @@ class _TrendsGlobeViewState extends State<TrendsGlobeView>
     Duration(minutes: 1),
   ];
 
-  void _take(TrendsGlobe data) {
+  void _take(TrendsGlobe fetched) {
     _loaded = true;
+    // Less the user's own posts deleted from here, before the server knows.
+    final data = _deleted.isEmpty
+        ? fetched
+        : TrendsGlobe(
+            regions: fetched.regions,
+            pins: [
+              for (final pin in fetched.pins)
+                if (!_deleted.contains(pin.postId)) pin,
+            ],
+          );
     _globeData = data;
     final keys = <String>{};
     _spots = [
@@ -337,6 +351,21 @@ class _TrendsGlobeViewState extends State<TrendsGlobeView>
       post: block,
       scrollController: scrollController,
       draggableScrollController: draggableScrollController,
+    ),
+  );
+
+  /// The user's own post grown here deleted (asked first): its photo off
+  /// the globe at once, the card fading back.
+  void _delete(PostBlock block) => unawaited(
+    deletePostAsked(
+      context,
+      block: block,
+      onDeleted: () {
+        if (!mounted) return;
+        _deleted.add(block.id);
+        setState(() => _take(_globeData));
+        _shrink();
+      },
     ),
   );
 
@@ -536,6 +565,7 @@ class _TrendsGlobeViewState extends State<TrendsGlobeView>
                 onAuthorTap: () => _openAuthor(shown.block),
                 onCommentsTap: () => _openComments(shown.block),
                 onShareTap: () => _openShare(shown.block),
+                onDeleteTap: () => _delete(shown.block),
               ),
             ),
           ),
@@ -596,6 +626,7 @@ class _ShownCard extends StatelessWidget {
     required this.onAuthorTap,
     required this.onCommentsTap,
     required this.onShareTap,
+    this.onDeleteTap,
     super.key,
   });
 
@@ -607,6 +638,10 @@ class _ShownCard extends StatelessWidget {
   final VoidCallback onAuthorTap;
   final VoidCallback onCommentsTap;
   final VoidCallback onShareTap;
+
+  /// The user's own post's Delete (shown once it is in and known to be
+  /// theirs).
+  final VoidCallback? onDeleteTap;
 
   @override
   Widget build(BuildContext context) {
@@ -650,6 +685,9 @@ class _ShownCard extends StatelessWidget {
             : null,
         onShareTap: loaded ? onShareTap : null,
         onCommentsTap: loaded ? onCommentsTap : null,
+        onDeleteTap: loaded && state.isOwner && !shown.block.isWish
+            ? onDeleteTap
+            : null,
       ),
     );
   }

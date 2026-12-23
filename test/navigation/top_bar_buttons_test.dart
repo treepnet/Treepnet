@@ -125,6 +125,22 @@ void main() {
       expect(bar.selectedIndex, 0);
     });
 
+    testWidgets('only as wide as three tabs, as far apart as the five were', (
+      tester,
+    ) async {
+      await pump(tester);
+      final bar = tester.widget<GlassTabBar>(find.byType(GlassTabBar));
+      final width = tester.getSize(find.byType(GlassTabBar)).width;
+      // The five's: the screen less the glass's own 20 a side, each a fifth.
+      final fiveTabs = (width - 2 * 20) / 5;
+      final threeTabs = (width - 2 * bar.horizontalPadding) / 3;
+      expect(threeTabs, closeTo(fiveTabs, 0.01));
+      // In the middle: the capsule three fifths of the five's.
+      expect(width - 2 * bar.horizontalPadding, closeTo(fiveTabs * 3, 0.01));
+      // A narrow screen never goes under the glass's own room.
+      expect(BottomNavBar.sidePadding(30, tabCount: 3), 20);
+    });
+
     testWidgets('its tabs open Home, Trends and the profile', (tester) async {
       await pump(tester);
       GlassTabBar bar() => tester.widget<GlassTabBar>(find.byType(GlassTabBar));

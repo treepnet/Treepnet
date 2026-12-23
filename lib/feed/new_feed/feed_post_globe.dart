@@ -14,6 +14,7 @@ import 'package:treepnet/app/app.dart';
 import 'package:treepnet/app/features/app_features.dart';
 import 'package:treepnet/feed/new_feed/feed_globe_mode.dart';
 import 'package:treepnet/feed/new_feed/feed_post_steps.dart';
+import 'package:treepnet/feed/new_feed/pin_card_delete.dart';
 import 'package:treepnet/feed/new_feed/pin_card_place.dart';
 import 'package:treepnet/feed/new_feed/post_pin_card.dart';
 import 'package:treepnet/feed/post/bloc/post_bloc.dart';
@@ -62,6 +63,7 @@ class FeedPostGlobe extends StatefulWidget {
     this.onShareTap,
     this.onCommentsTap,
     this.onSaveTap,
+    this.onDeleteTap,
     this.wishlist,
     this.authorPlaces = 0,
     super.key,
@@ -80,6 +82,10 @@ class FeedPostGlobe extends StatefulWidget {
 
   /// This post's wishlist button (see [wishlistButtonOf]); none without.
   final WishlistButton? wishlist;
+
+  /// The user's own post: its Delete, asked first (see [deletePostAsked]);
+  /// none on another's. (Another of theirs grown here has its own.)
+  final Future<void> Function()? onDeleteTap;
 
   /// The author's locations (every post of theirs put on a place, as their
   /// post's stats count them): over the globe on Home
@@ -136,6 +142,10 @@ class _FeedPostGlobeState extends State<FeedPostGlobe>
   /// The author's other posts with a photo, one per spot, newest first
   /// (Trends shows them on their pins at the same time as this one).
   List<({TravelPin pin, String key})> _others = const [];
+
+  /// The user's own posts deleted from here (see [_deleteOther]): gone from
+  /// the globe at once, before the map knows.
+  final _deleted = <String>{};
 
   /// The author's wishlist (on Home, see [_withWishlist]), newest first: a
   /// tap on a pin of it with no photo opens the post there.
@@ -517,8 +527,17 @@ class _FeedPostGlobeState extends State<FeedPostGlobe>
     _drawnPin = null;
   }
 
-  /// Takes [map] in (null: none to show).
-  void _show(TravelMap? map) {
+  /// Takes [fetched] in (null: none to show), less the posts deleted here.
+  void _show(TravelMap? fetched) {
+    final map = fetched == null || _deleted.isEmpty
+        ? fetched
+        : TravelMap(
+            regions: fetched.regions,
+            pins: [
+              for (final pin in fetched.pins)
+                if (!_deleted.contains(pin.postId)) pin,
+            ],
+          );
     _loaded = true;
     _map = map;
     _shown++;
@@ -840,6 +859,36 @@ class _FeedPostGlobeState extends State<FeedPostGlobe>
     _listenForScroll(false);
     unawaited(_grow.reverse());
   }
+
+  /// While [ask]'s question is up, its taps are not taps off the card: it
+  /// stays grown under them (listening again once it is gone).
+  Future<void> _asked(Future<void> Function() ask) async {
+    _listenForTapsOff(false);
+    try {
+      await ask();
+    } finally {
+      if (mounted && _big) _listenForTapsOff(true);
+    }
+  }
+
+  /// Another of the user's own posts grown here deleted (asked first): its
+  /// card goes back at once, its photo and pin off the globe.
+  void _deleteOther(PostBlock block) => unawaited(
+    _asked(
+      () => deletePostAsked(
+        context,
+        block: block,
+        onDeleted: () {
+          if (!mounted) return;
+          setState(() {
+            _deleted.add(block.id);
+            _shrinkAtOnce();
+            _show(_map);
+          });
+        },
+      ),
+    ),
+  );
 
   /// Back onto its pin with no animation (another post took this place).
   void _shrinkAtOnce() {
@@ -1292,6 +1341,10 @@ class _FeedPostGlobeState extends State<FeedPostGlobe>
       onShareTap: () => widget.onShareTap?.call(widget.block),
       onCommentsTap: () => widget.onCommentsTap?.call(widget.block),
       onSaveTap: widget.onSaveTap,
+      onDeleteTap: switch (widget.onDeleteTap) {
+        final delete? => () => unawaited(_asked(delete)),
+        null => null,
+      },
       wishlist: widget.wishlist,
     );
 
@@ -1356,6 +1409,7 @@ class _FeedPostGlobeState extends State<FeedPostGlobe>
               onShareTap: widget.onShareTap,
               onCommentsTap: widget.onCommentsTap,
               onAuthorTap: _openAuthor,
+              onDeleteTap: _deleteOther,
               onPost: (index) {
                 if (!identical(_other, shownOther) ||
                     shownOther.index == index) {
@@ -1468,6 +1522,7 @@ class _OtherCard extends StatelessWidget {
     this.onShareTap,
     this.onCommentsTap,
     this.onAuthorTap,
+    this.onDeleteTap,
     this.onPost,
     super.key,
   });
@@ -1484,6 +1539,10 @@ class _OtherCard extends StatelessWidget {
 
   /// A wishlist post's author tapped.
   final ValueSetter<PostBlock>? onAuthorTap;
+
+  /// The user's own post's Delete (one of theirs grown on their globe, not
+  /// a wishlist's).
+  final ValueSetter<PostBlock>? onDeleteTap;
 
   /// Another of a wishlist spot's posts swiped to.
   final ValueChanged<int>? onPost;
@@ -1541,6 +1600,14 @@ class _OtherCard extends StatelessWidget {
             : null,
         onShareTap: loaded ? () => onShareTap?.call(item.block) : null,
         onCommentsTap: loaded ? () => onCommentsTap?.call(item.block) : null,
+        onDeleteTap:
+            loaded &&
+                state.isOwner &&
+                !other.wish &&
+                !item.block.isWish &&
+                onDeleteTap != null
+            ? () => onDeleteTap!(item.block)
+            : null,
       ),
     );
   }

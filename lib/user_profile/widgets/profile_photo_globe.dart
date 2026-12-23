@@ -11,6 +11,7 @@ import 'package:shared/shared.dart' hide NumDurationExtension;
 import 'package:treepnet/app/app.dart';
 import 'package:treepnet/comments/comments.dart';
 import 'package:treepnet/feed/bloc/feed_bloc.dart';
+import 'package:treepnet/feed/new_feed/pin_card_delete.dart';
 import 'package:treepnet/feed/new_feed/pin_card_place.dart';
 import 'package:treepnet/feed/new_feed/post_pin_card.dart';
 import 'package:treepnet/feed/post/bloc/post_bloc.dart';
@@ -663,6 +664,24 @@ class _ProfilePhotoGlobeState extends State<ProfilePhotoGlobe>
     }
   }
 
+  /// The user's own post's Delete on its card: asked first (as its menu
+  /// asks), the card staying grown under the question; once deleted, back
+  /// at once, its pin as their posts follow.
+  Future<void> _confirmDelete(PostBlock block) async {
+    _listenForTapsOff(false);
+    try {
+      await deletePostAsked(
+        context,
+        block: block,
+        onDeleted: () {
+          if (mounted) setState(_shrinkAtOnce);
+        },
+      );
+    } finally {
+      if (mounted && _big) _listenForTapsOff(true);
+    }
+  }
+
   /// Deletes the user's wish [block]: its card goes back at once, its pin as
   /// the wishlist follows; out of Home's list too.
   void _deleteWish(PostBlock block) {
@@ -957,6 +976,7 @@ class _ProfilePhotoGlobeState extends State<ProfilePhotoGlobe>
                   onCommentsTap: _openComments,
                   onAuthorTap: _openAuthor,
                   onWishMenu: _openWishMenu,
+                  onDelete: _confirmDelete,
                   onPost: (index) {
                     if (!identical(_shown, shown) || shown.index == index) {
                       return;
@@ -1081,6 +1101,7 @@ class _ShownCard extends StatelessWidget {
     this.onCommentsTap,
     this.onAuthorTap,
     this.onWishMenu,
+    this.onDelete,
     this.onPost,
     super.key,
   });
@@ -1101,6 +1122,10 @@ class _ShownCard extends StatelessWidget {
   /// The "…" of a wish of the viewer's own (the only post shown here that
   /// is theirs to delete).
   final ValueSetter<PostBlock>? onWishMenu;
+
+  /// The Delete of a post of the viewer's own (not a wish: its menu has
+  /// it; not a wishlist's).
+  final ValueSetter<PostBlock>? onDelete;
 
   /// Another of its posts swiped to.
   final ValueChanged<int>? onPost;
@@ -1164,6 +1189,14 @@ class _ShownCard extends StatelessWidget {
             : null,
         onShareTap: loaded ? () => onShareTap?.call(item.block) : null,
         onCommentsTap: loaded ? () => onCommentsTap?.call(item.block) : null,
+        onDeleteTap:
+            loaded &&
+                state.isOwner &&
+                !shown.wish &&
+                !item.block.isWish &&
+                onDelete != null
+            ? () => onDelete!(item.block)
+            : null,
       ),
     );
   }

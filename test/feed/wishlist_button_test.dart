@@ -129,10 +129,18 @@ void main() {
       expect((taps, countTaps), (1, 1));
     });
 
-    testWidgets("a like count is still the like's", (tester) async {
+    // Its count opens who liked it (pin_card_likes_delete_test.dart).
+    testWidgets("a like's heart is still the like's", (tester) async {
       var likes = 0;
       await pump(tester, onLikeTap: () => likes++);
-      await tester.tap(find.text('7'));
+      await tester.tap(
+        find.descendant(
+          of: like,
+          matching: find.byWidgetPredicate(
+            (w) => w.runtimeType.toString() == 'SvgPicture',
+          ),
+        ),
+      );
       expect(likes, 1);
     });
 

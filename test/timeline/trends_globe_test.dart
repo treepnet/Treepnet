@@ -13,6 +13,7 @@ import 'package:powersync_repository/powersync_repository.dart';
 import 'package:shared/shared.dart';
 import 'package:treepnet/app/app.dart';
 import 'package:treepnet/app/features/app_features.dart';
+import 'package:treepnet/feed/bloc/feed_bloc.dart';
 import 'package:treepnet/feed/new_feed/post_pin_card.dart';
 import 'package:treepnet/l10n/l10n.dart';
 import 'package:treepnet/map/geo_regions.dart';
@@ -31,6 +32,9 @@ class _MockPostsRepository extends Mock implements PostsRepository {}
 class _MockUserRepository extends Mock implements UserRepository {}
 
 class _MockPowerSync extends Mock implements PowerSyncRepository {}
+
+class _MockFeedBloc extends MockBloc<FeedEvent, FeedState>
+    implements FeedBloc {}
 
 /// The posts' photos on their pins, in the order drawn (the topmost last).
 final _photos = find.byWidgetPredicate((w) => w is OtherPinPhoto);
@@ -73,6 +77,7 @@ void main() {
   late _MockAppBloc app;
   late _MockPostsRepository posts;
   late _MockUserRepository users;
+  late _MockFeedBloc feed;
 
   setUpAll(() async {
     await initializeDateFormatting();
@@ -86,6 +91,12 @@ void main() {
     app = _MockAppBloc();
     posts = _MockPostsRepository();
     users = _MockUserRepository();
+    feed = _MockFeedBloc();
+    whenListen(
+      feed,
+      const Stream<FeedState>.empty(),
+      initialState: const FeedState.initial(),
+    );
     whenListen(
       app,
       const Stream<AppState>.empty(),
@@ -99,7 +110,10 @@ void main() {
   tearDown(() => AppFeatures.off.value = const {});
 
   Widget providers(Widget child) => MultiBlocProvider(
-    providers: [BlocProvider<AppBloc>.value(value: app)],
+    providers: [
+      BlocProvider<AppBloc>.value(value: app),
+      BlocProvider<FeedBloc>.value(value: feed),
+    ],
     child: MultiRepositoryProvider(
       providers: [
         RepositoryProvider<PostsRepository>.value(value: posts),
@@ -388,6 +402,84 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(shown(), 1);
     await end(tester);
+  });
+
+  group("a post of the user's own grown", () {
+    // Theirs (whose: 'me') and someone else's.
+    final mine = (
+      postId: 'mine',
+      userId: 'me',
+      lat: 41.01,
+      lng: 28.97,
+      name: null,
+      thumb: 'https://p/mine.jpg',
+      photos: 1,
+    );
+
+    Post post(String id, String author) => Post(
+      id: id,
+      createdAt: DateTime(2026),
+      author: User(id: author, username: author),
+      caption: id,
+      media: [ImageMedia(id: 'm', url: 'https://p/$id.jpg')],
+    );
+
+    setUp(() {
+      when(() => posts.trendsGlobe()).thenAnswer(
+        (_) async => TrendsGlobe(
+          regions: const {},
+          pins: [mine, _pin('mumbai', 19.07, 72.88)],
+        ),
+      );
+      when(
+        () => posts.getPostBy(id: 'mine'),
+      ).thenAnswer((_) async => post('mine', 'me'));
+      when(
+        () => posts.getPostBy(id: 'mumbai'),
+      ).thenAnswer((_) async => post('mumbai', 'user-mumbai'));
+      when(
+        () => posts.deletePost(id: any(named: 'id')),
+      ).thenAnswer((_) async => null);
+    });
+
+    Future<void> grow(WidgetTester tester, String id) async {
+      await tester.tapAt(tester.getCenter(_photoOf(id)));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+
+    final delete = find.byKey(const ValueKey('pinCardDelete'));
+
+    testWidgets("someone else's: no Delete", (tester) async {
+      await pump(tester);
+      await grow(tester, 'mumbai');
+      expect(find.byType(PostPinCard), findsOneWidget);
+      expect(delete, findsNothing);
+      await end(tester);
+    });
+
+    testWidgets('Delete, asked first; yes: deleted, its photo off the globe, '
+        'the card back', (tester) async {
+      registerFallbackValue(const FeedPageRequested());
+      await pump(tester);
+      await grow(tester, 'mine');
+      expect(delete, findsOneWidget);
+      await tester.tap(delete);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Delete post'), findsOneWidget);
+      verifyNever(() => posts.deletePost(id: any(named: 'id')));
+
+      await tester.tap(find.text('Delete'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      verify(() => posts.deletePost(id: 'mine')).called(1);
+      verify(() => feed.add(any(that: isA<FeedUpdateRequested>()))).called(1);
+      expect(find.byType(PostPinCard), findsNothing);
+      expect(_drawn(tester), isNot(contains('https://p/mine.jpg')));
+      expect(_drawn(tester), contains('https://p/mumbai.jpg'));
+      await end(tester);
+    });
   });
 
   testWidgets("a tap on a pin opens the place, as on Home's globe: the posts "
