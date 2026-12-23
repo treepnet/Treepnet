@@ -46,26 +46,24 @@ class BottomNavBar extends StatelessWidget {
                   : Assets.icons.profileLined)
               .svg(width: 24, height: 24),
     );
-    // The Chat tab (index 3) shows an unread-messages count badge.
-    final icons = [
-      for (final (index, item) in navigationBarItems.indexed)
-        index == chatTab
-            ? ChatUnreadBadge(child: item.child ?? Icon(item.icon))
-            : item.child ?? Icon(item.icon),
-    ];
+    // Home, Trends and the profile only: a new post and Chat are opened
+    // from the tops of the pages (their + and chat buttons).
+    final shown = [for (final branch in tabs) navigationBarItems[branch]];
+    final selected = tabs.indexOf(navigationShell.currentIndex);
     // iOS 26/27's floating Liquid Glass capsule, icons only as before. The
     // tab pages run on underneath it (see NavBarInset).
     return _ChatSessionStarter(
       child: Padding(
         padding: EdgeInsets.only(bottom: _aboveSystemButtons(context)),
         child: GlassTabBar.bottom(
-          selectedIndex: navigationShell.currentIndex,
-          onTabSelected: (index) => _open(context, navigationShell, index),
+          selectedIndex: selected < 0 ? 0 : selected,
+          onTabSelected: (index) =>
+              _open(context, navigationShell, tabs[index]),
           tabs: [
-            for (final (index, icon) in icons.indexed)
+            for (final item in shown)
               GlassTab(
-                icon: icon,
-                semanticLabel: navigationBarItems[index].label,
+                icon: item.child ?? Icon(item.icon),
+                semanticLabel: item.label,
               ),
           ],
         ),
@@ -95,18 +93,43 @@ class BottomNavBar extends StatelessWidget {
 
   static const double _gapAboveButtons = 6;
 
-  /// The new post's tab (the bar's +: the camera page, no branch of its
-  /// own) and Chat's.
-  static const createTab = 2;
-  static const chatTab = 3;
+  /// The branches the bar's tabs open, in its order: Home, Trends, the
+  /// profile. (2 is the new post's camera page, no branch of its own; 3 was
+  /// Chat's tab.)
+  static const tabs = [0, 1, 4];
 
-  /// Opens the new post's page, as the bar's + does, from anywhere under
-  /// the bar (Home's and the profile's +, Trends' Post).
+  /// The new post's camera page (no branch of its own).
+  static const createTab = 2;
+
+  /// Opens the new post's page from anywhere under the bar (Home's and the
+  /// profile's +, Trends' Post).
   static void openCreate(BuildContext context) => open(context, createTab);
 
-  /// Opens Chat, as the bar's Chat tab does, from anywhere under the bar
-  /// (Home's and the profile's chat button).
-  static void openChat(BuildContext context) => open(context, chatTab);
+  /// What [openChat] opens: the chat inbox (something lighter in tests).
+  @visibleForTesting
+  static WidgetBuilder chatPage = (_) => const ChatInboxPage();
+
+  /// Opens Chat over the whole app, the bar too, from anywhere under it
+  /// (Home's and the profile's chat button). Its back arrow, as
+  /// Notifications', comes back here, as it was left.
+  static Future<void> openChat(BuildContext context) async {
+    final videoPlayer = VideoPlayerInheritedWidget.maybeOf(
+      context,
+    )?.videoPlayerState;
+    final shell = StatefulNavigationShell.maybeOf(context);
+    videoPlayer?.stopAll();
+    await Navigator.of(
+      context,
+      rootNavigator: true,
+    ).push<void>(MaterialPageRoute(builder: chatPage));
+    // Back: the tab's videos play again, as when it is opened.
+    switch (shell?.widget.currentIndex) {
+      case 0:
+        videoPlayer?.playFeed();
+      case 1:
+        videoPlayer?.playTimeline();
+    }
+  }
 
   /// Does what a tap on the bar's tab [index] does, from anywhere under the
   /// bar.
@@ -134,7 +157,7 @@ class BottomNavBar extends StatelessWidget {
         // PopScope's animateToPage(1), so no swipe is needed here.
         HomeProvider().animateToPage(0);
       }
-      // Tab 3 is now Chat (no video) — make sure any player is stopped.
+      // Branch 3 (Chat's, no tab now): no video — any player stopped.
       if (index case 3) videoPlayer?.stopAll();
     } else {
       videoPlayer?.stopAll();
@@ -159,11 +182,11 @@ class BottomNavBar extends StatelessWidget {
 /// Starts the chat session right after login, once.
 ///
 /// The bar is present whenever the user is signed in, so starting here
-/// connects the socket and warms the conversation list, and the Chat tab's
-/// badge is live before the inbox is first opened. It used to be the badge's
-/// own job, but the glass bar builds each icon twice (again in the lens over
-/// the selected tab, which comes and goes as the selection moves): every new
-/// copy looked the user's name up and asked again.
+/// connects the socket and warms the conversation list, and the chat
+/// buttons' badge is live before the inbox is first opened. It used to be
+/// the badge's own job, but the glass bar builds each icon twice (again in
+/// the lens over the selected tab, which comes and goes as the selection
+/// moves): every new copy looked the user's name up and asked again.
 class _ChatSessionStarter extends StatefulWidget {
   const _ChatSessionStarter({required this.child});
 
@@ -199,8 +222,8 @@ class _ChatSessionStarterState extends State<_ChatSessionStarter> {
   Widget build(BuildContext context) => widget.child;
 }
 
-/// [child] (Chat's icon: the bar's tab, the chat buttons at the top of Home
-/// and the profile) with a live unread-messages badge.
+/// [child] (Chat's icon: the chat buttons at the top of Home and the
+/// profile) with a live unread-messages badge.
 class ChatUnreadBadge extends StatelessWidget {
   const ChatUnreadBadge({required this.child, super.key});
 

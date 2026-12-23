@@ -127,19 +127,12 @@ class FeedPageController extends ChangeNotifier {
     final userId = _context.read<UserRepository>().currentUserId;
     final failedText = _context.l10n.failedToCreatePostText;
 
-    final isReel =
-        selectedFiles.length == 1 && selectedFiles.every((e) => !e.isThatImage);
-    final navigateToReelPage = isReel;
     // A wish: the Profile tab, at its own profile, whose globe turns to it
-    // (ProfileGlobeFocus).
-    StatefulNavigationShell.of(_context).goBranch(
-      isWish
-          ? 4
-          : navigateToReelPage
-          ? 3
-          : 0,
-      initialLocation: true,
-    );
+    // (ProfileGlobeFocus). Any post: Home, a video alone too (its branch,
+    // 3, was Reels', then Chat's, and has no tab now).
+    StatefulNavigationShell.of(
+      _context,
+    ).goBranch(isWish ? 4 : 0, initialLocation: true);
     if (pickVideo) {
       VideoPlayerInheritedWidget.of(_context).videoPlayerState.playReels();
     }

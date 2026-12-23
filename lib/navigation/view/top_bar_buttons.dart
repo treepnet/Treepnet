@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:app_ui/app_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:treepnet/l10n/l10n.dart';
@@ -74,7 +76,7 @@ class ChatButton extends StatelessWidget {
     key: const ValueKey('topBarChat'),
     label: context.l10n.chatsTabText,
     faded: faded,
-    onTap: () => BottomNavBar.openChat(context),
+    onTap: () => unawaited(BottomNavBar.openChat(context)),
     icon: Assets.icons.navChatLined.svg(
       width: AppSize.iconSizeMedium,
       height: AppSize.iconSizeMedium,

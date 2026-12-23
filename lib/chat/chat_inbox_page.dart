@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:app_ui/app_ui.dart';
-import 'package:flutter/foundation.dart' show setEquals;
+import 'package:flutter/foundation.dart' show setEquals, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:instagram_blocks_ui/instagram_blocks_ui.dart';
@@ -95,7 +95,7 @@ class _ChatInboxPageState extends State<ChatInboxPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _TopTabs(currentTab: _tab, onChanged: _goToTab),
+              ChatInboxTabs(currentTab: _tab, onChanged: _goToTab),
               _SearchField(
                 controller: _searchController,
                 onChanged: (value) =>
@@ -135,9 +135,15 @@ class _ChatInboxPageState extends State<ChatInboxPage> {
   }
 }
 
-/// The "Написать" / "Чаты" header tabs.
-class _TopTabs extends StatelessWidget {
-  const _TopTabs({required this.currentTab, required this.onChanged});
+/// The "Написать" / "Чаты" header tabs; opened over another page, the back
+/// arrow on their left.
+@visibleForTesting
+class ChatInboxTabs extends StatelessWidget {
+  const ChatInboxTabs({
+    required this.currentTab,
+    required this.onChanged,
+    super.key,
+  });
 
   final int currentTab;
   final ValueSetter<int> onChanged;
@@ -145,20 +151,41 @@ class _TopTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SizedBox(
     height: 46,
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.center,
+    child: Stack(
       children: [
-        _Tab(
-          label: context.l10n.chatsTypeTabText,
-          isActive: currentTab == 0,
-          onTap: () => onChanged(0),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            _Tab(
+              label: context.l10n.chatsTypeTabText,
+              isActive: currentTab == 0,
+              onTap: () => onChanged(0),
+            ),
+            const Gap.h(AppSpacing.xxlg),
+            _Tab(
+              label: context.l10n.chatsTabText,
+              isActive: currentTab == 1,
+              onTap: () => onChanged(1),
+            ),
+          ],
         ),
-        const Gap.h(AppSpacing.xxlg),
-        _Tab(
-          label: context.l10n.chatsTabText,
-          isActive: currentTab == 1,
-          onTap: () => onChanged(1),
-        ),
+        // Opened over the page it came from (from Home's or the profile's
+        // chat button): back there, the arrow Notifications has, where an
+        // app bar puts it.
+        if (ModalRoute.of(context)?.canPop ?? false)
+          Positioned(
+            left: AppSpacing.xs,
+            top: 0,
+            bottom: 0,
+            child: Center(
+              child: IconButton(
+                key: const ValueKey('chatInboxBack'),
+                icon: const Icon(Icons.arrow_back, color: Colors.white),
+                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                onPressed: () => Navigator.of(context).maybePop(),
+              ),
+            ),
+          ),
       ],
     ),
   );
@@ -471,12 +498,13 @@ class _TypeListState extends State<_TypeList> {
       },
       child: ListView.separated(
         controller: _scroll,
-        // The last row ends above the floating bottom bar.
+        // The last row ends above the floating bottom bar (in its tab) or
+        // the home indicator (opened over the app, no bar).
         padding: EdgeInsets.fromLTRB(
           AppSpacing.md,
           0,
           AppSpacing.md,
-          NavBarInset.of(context),
+          NavBarInset.of(context) + MediaQuery.paddingOf(context).bottom,
         ),
         itemCount: users.length + (_loadingMore ? 1 : 0),
         separatorBuilder: (_, __) => Divider(
@@ -845,12 +873,13 @@ class _ChatsListState extends State<_ChatsList> {
       },
       child: ListView.separated(
         controller: _scroll,
-        // The last row ends above the floating bottom bar.
+        // The last row ends above the floating bottom bar (in its tab) or
+        // the home indicator (opened over the app, no bar).
         padding: EdgeInsets.fromLTRB(
           AppSpacing.md,
           0,
           AppSpacing.md,
-          NavBarInset.of(context),
+          NavBarInset.of(context) + MediaQuery.paddingOf(context).bottom,
         ),
         itemCount: conversations.length + (_loadingMore ? 1 : 0),
         separatorBuilder: (_, __) => Divider(
