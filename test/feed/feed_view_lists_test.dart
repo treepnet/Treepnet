@@ -268,10 +268,13 @@ void main() {
     await pump(tester);
     await settle(tester);
     verifyNever(() => feed.add(const FeedRefreshRequested()));
+    verifyNever(posts.refreshWishlistGlobes);
 
     FeedPageController().tabTappedAgain();
     await settle(tester);
     verify(() => feed.add(const FeedRefreshRequested())).called(1);
+    // The wishlists on its globes asked for again too.
+    verify(posts.refreshWishlistGlobes).called(1);
     expect(find.byType(RefreshProgressIndicator), findsOneWidget);
     await tester.pump(const Duration(seconds: 2));
     expect(find.byType(RefreshProgressIndicator), findsOneWidget);

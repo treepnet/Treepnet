@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:app_ui/app_ui.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +12,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:posts_repository/posts_repository.dart';
 import 'package:shared/shared.dart';
 import 'package:treepnet/app/app.dart';
+import 'package:treepnet/app/features/app_features.dart';
 import 'package:treepnet/feed/new_feed/feed_post_globe.dart';
 import 'package:treepnet/feed/new_feed/feed_post_place.dart';
 import 'package:treepnet/feed/new_feed/post_pin_card.dart';
@@ -757,6 +759,345 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
+  group("Home: the author's wishlist, as on their profile", () {
+    // Istanbul: two of it, one with a photo; Mumbai: one, with none. Far
+    // enough from the post's pin to show on the whole globe.
+    const wishlist = TravelMap(
+      regions: {'TR-34': 2, 'IN-MH': 1},
+      pins: [
+        (
+          postId: 'w-1',
+          lat: 41.01,
+          lng: 28.97,
+          name: 'Galata',
+          thumb: 'https://w/1.jpg',
+          photos: 1,
+        ),
+        (
+          postId: 'w-2',
+          lat: 41.01,
+          lng: 28.97,
+          name: 'Galata',
+          thumb: null,
+          photos: 1,
+        ),
+        (
+          postId: 'w-3',
+          lat: 19.07,
+          lng: 72.88,
+          name: 'Mumbai',
+          thumb: null,
+          photos: 1,
+        ),
+      ],
+    );
+
+    setUp(() {
+      when(
+        () => posts.wishlistGlobeOnce(userId: 'author'),
+      ).thenAnswer((_) async => wishlist);
+    });
+    tearDown(() => AppFeatures.off.value = const {});
+
+    Widget inList(
+      Widget child, {
+      bool home = true,
+      FeedGlobeStyle style = FeedGlobeStyle.card,
+      ValueListenable<bool>? onScreen,
+    }) => Align(
+      alignment: Alignment.topLeft,
+      child: SizedBox(
+        width: 440,
+        child: FeedGlobeMode(
+          home: home,
+          style: style,
+          onScreen: onScreen,
+          child: child,
+        ),
+      ),
+    );
+
+    Future<GlobeView> pumpIn(WidgetTester tester, Widget list) async {
+      await pump(tester, list);
+      await tester.pump();
+      await tester.pump();
+      return tester.widget<GlobeView>(find.byType(GlobeView));
+    }
+
+    testWidgets('its pins and its regions bordered, under their own as on '
+        'their profile; asked once', (tester) async {
+      final globe = await pumpIn(tester, inList(FeedPostGlobe(block: _post)));
+      // The wishlist's own list: the same on each of the author's globes.
+      expect(globe.wishPoints, same(wishlist.postPoints));
+      expect(globe.wishRegions, {'TR-34': 2, 'IN-MH': 1});
+      expect(globe.wishesApart, isFalse);
+      expect(globe.onWishTap, isNotNull);
+      // Their own as ever.
+      expect(globe.points.map((p) => p.lat), [41.36]);
+      verify(() => posts.wishlistGlobeOnce(userId: 'author')).called(1);
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets("the one kept at once; the server's when it comes", (
+      tester,
+    ) async {
+      const newer = TravelMap(
+        regions: {'IN-MH': 1},
+        pins: [
+          (
+            postId: 'w-3',
+            lat: 19.07,
+            lng: 72.88,
+            name: 'Mumbai',
+            thumb: null,
+            photos: 1,
+          ),
+        ],
+      );
+      final server = Completer<TravelMap>();
+      when(
+        () => posts.wishlistGlobeKept(userId: 'author'),
+      ).thenReturn(wishlist);
+      when(
+        () => posts.wishlistGlobeOnce(userId: 'author'),
+      ).thenAnswer((_) => server.future);
+      var globe = await pumpIn(tester, inList(FeedPostGlobe(block: _post)));
+      expect(globe.wishPoints, same(wishlist.postPoints));
+      expect(globe.wishRegions, wishlist.regions);
+      server.complete(newer);
+      await tester.pump();
+      globe = tester.widget<GlobeView>(find.byType(GlobeView));
+      expect(globe.wishPoints, same(newer.postPoints));
+      expect(globe.wishRegions, {'IN-MH': 1});
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('the post anew (the feed refreshed) asks again; an answer '
+        'no different draws nothing anew', (tester) async {
+      // A new answer each time, no different.
+      when(() => posts.wishlistGlobeOnce(userId: 'author')).thenAnswer(
+        (_) async => TravelMap(
+          regions: Map.of(wishlist.regions),
+          pins: List.of(wishlist.pins),
+        ),
+      );
+      PostLargeBlock anew() => PostLargeBlock(
+        id: _post.id,
+        author: _post.author,
+        createdAt: _post.createdAt,
+        media: _post.media,
+        caption: _post.caption,
+      );
+      final first = await pumpIn(tester, inList(FeedPostGlobe(block: anew())));
+      expect(first.wishPoints, hasLength(3));
+      await pump(tester, inList(FeedPostGlobe(block: anew())));
+      await tester.pump();
+      verify(() => posts.wishlistGlobeOnce(userId: 'author')).called(2);
+      final again = tester.widget<GlobeView>(find.byType(GlobeView));
+      expect(again.wishPoints, same(first.wishPoints));
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('back on screen (its tab shown again): asked again', (
+      tester,
+    ) async {
+      final onScreen = ValueNotifier(true);
+      addTearDown(onScreen.dispose);
+      await pumpIn(
+        tester,
+        inList(FeedPostGlobe(block: _post), onScreen: onScreen),
+      );
+      verify(() => posts.wishlistGlobeOnce(userId: 'author')).called(1);
+      onScreen.value = false;
+      await tester.pump();
+      verifyNever(() => posts.wishlistGlobeOnce(userId: 'author'));
+      onScreen.value = true;
+      await tester.pump();
+      verify(() => posts.wishlistGlobeOnce(userId: 'author')).called(1);
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets("Home's look for someone following no one too", (tester) async {
+      final globe = await pumpIn(
+        tester,
+        inList(FeedPostGlobe(block: _post), style: FeedGlobeStyle.photos),
+      );
+      expect(globe.wishPoints, same(wishlist.postPoints));
+      expect(globe.wishRegions, {'TR-34': 2, 'IN-MH': 1});
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets("not on Trends' globes, nor with the wishlist switched off", (
+      tester,
+    ) async {
+      var globe = await pumpIn(
+        tester,
+        inList(
+          FeedPostGlobe(block: _post),
+          home: false,
+          style: FeedGlobeStyle.photos,
+        ),
+      );
+      expect(globe.wishPoints, isEmpty);
+      expect(globe.wishRegions, isEmpty);
+      expect(globe.onWishTap, isNull);
+
+      AppFeatures.off.value = const {AppFeature.wishlist};
+      await tester.pumpWidget(const SizedBox());
+      globe = await pumpIn(tester, inList(FeedPostGlobe(block: _post)));
+      expect(globe.wishPoints, isEmpty);
+      verifyNever(() => posts.wishlistGlobeOnce(userId: any(named: 'userId')));
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets("a spot's photo grows into its posts, whose each is, a "
+        'swipe apart; shrunk, the first again', (tester) async {
+      Post post(String id, String user) => Post(
+        id: id,
+        createdAt: DateTime(2026),
+        author: User(id: user, username: user),
+        caption: '',
+        media: [ImageMedia(id: 'm-$id', url: 'https://w/$id-full.jpg')],
+      );
+      when(
+        () => posts.getPostBy(id: 'w-1'),
+      ).thenAnswer((_) async => post('w-1', 'ali'));
+      when(
+        () => posts.getPostBy(id: 'w-2'),
+      ).thenAnswer((_) async => post('w-2', 'vali'));
+      await pumpIn(tester, inList(FeedPostGlobe(block: _post)));
+      final photo = find.ancestor(
+        of: find.byWidgetPredicate(
+          (w) => w is BlurHashImageThumbnail && w.url == 'https://w/1.jpg',
+        ),
+        matching: find.byWidgetPredicate((w) => w is OtherPinPhoto),
+      );
+      expect(photo, findsOneWidget);
+      // Two posts there: the layers mark.
+      expect(tester.widget<OtherPinPhoto>(photo).photos, 2);
+
+      await tester.tapAt(tester.getRect(photo).center);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(PostPinCard), findsNWidgets(2));
+      final grown = tester.widget<PostPinCard>(find.byType(PostPinCard).last);
+      expect(grown.big, isTrue);
+      expect(grown.showAuthor, isTrue);
+      expect(grown.block.author.username, 'ali');
+      expect(find.text('ali'), findsOneWidget);
+      expect(find.byType(PinCardPosts), findsOneWidget);
+      // Each one's counts, once whose it is is known.
+      verify(() => posts.statsOf(postId: 'w-1')).called(1);
+      verify(() => posts.statsOf(postId: 'w-2')).called(1);
+
+      // Swiped to the other: its own (and whose it is).
+      tester.widget<PinCardPosts>(find.byType(PinCardPosts)).onPost(1);
+      await tester.pump();
+      expect(
+        tester.widget<PostPinCard>(find.byType(PostPinCard).last).block.id,
+        'w-2',
+      );
+      expect(find.text('vali'), findsOneWidget);
+
+      // A tap off it shrinks it, back onto its pin as the one on it;
+      // grown again, the first is in front.
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(
+        tester.widget<PostPinCard>(find.byType(PostPinCard).last).block.id,
+        'w-1',
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(PostPinCard), findsOneWidget);
+      await tester.tapAt(tester.getRect(photo).center);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(
+        tester.widget<PostPinCard>(find.byType(PostPinCard).last).block.id,
+        'w-1',
+      );
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets("another author's post: not the last one's wishlist while "
+        'theirs comes', (tester) async {
+      final theirs = Completer<TravelMap>();
+      when(
+        () => posts.wishlistGlobeOnce(userId: 'other'),
+      ).thenAnswer((_) => theirs.future);
+      when(
+        () => posts.travelMapOf(userId: 'other'),
+      ).thenAnswer((_) async => tashkentMap);
+      await pumpIn(tester, inList(FeedPostGlobe(block: _post)));
+      expect(
+        tester.widget<GlobeView>(find.byType(GlobeView)).wishPoints,
+        same(wishlist.postPoints),
+      );
+      final other = PostLargeBlock(
+        id: 'post-9',
+        author: const PostAuthor(id: 'other', avatarUrl: '', username: 'o'),
+        createdAt: DateTime(2026),
+        media: const [ImageMedia(id: 'm9', url: '')],
+        caption: '',
+      );
+      await pump(tester, inList(FeedPostGlobe(block: other)));
+      await tester.pump();
+      final globe = tester.widget<GlobeView>(find.byType(GlobeView));
+      expect(globe.wishPoints, isEmpty);
+      expect(globe.wishRegions, isEmpty);
+      expect(find.byWidgetPredicate((w) => w is OtherPinPhoto), findsNothing);
+      theirs.complete(const TravelMap(regions: {}, pins: []));
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('a pin with no photo opens its post, as on their profile', (
+      tester,
+    ) async {
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (context, state) =>
+                Scaffold(body: inList(FeedPostGlobe(block: _post))),
+            routes: [
+              GoRoute(
+                name: AppRoutes.post.name,
+                path: 'posts/:id',
+                builder: (context, state) =>
+                    Text('post ${state.pathParameters['id']}'),
+              ),
+            ],
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        MultiBlocProvider(
+          providers: [BlocProvider<AppBloc>.value(value: app)],
+          child: RepositoryProvider<PostsRepository>.value(
+            value: posts,
+            child: MaterialApp.router(
+              routerConfig: router,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              locale: const Locale('en'),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      tester.widget<GlobeView>(find.byType(GlobeView)).onWishTap!((
+        lat: 19.07,
+        lng: 72.88,
+        name: 'Mumbai',
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text('post w-3'), findsOneWidget);
+    });
+  });
+
   group('a tap on a pin', () {
     /// On a router, as in the app: the place's page is a route.
     Future<void> pumpRouted(WidgetTester tester) async {
@@ -932,6 +1273,46 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       expect(tester.widget<PostPinCard>(find.byType(PostPinCard)).big, isTrue);
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets("on Home with the author's wishlist, which has it: its spot "
+        'once, its card (no photo) on it', (tester) async {
+      when(() => posts.wishlistGlobeOnce(userId: 'author')).thenAnswer(
+        (_) async => const TravelMap(
+          regions: {'UZ-SA': 1},
+          pins: [
+            (
+              postId: 'wish-1',
+              lat: 39.65,
+              lng: 66.96,
+              name: 'Registan',
+              thumb: 'https://w/own.jpg',
+              photos: 1,
+            ),
+          ],
+        ),
+      );
+      await pump(
+        tester,
+        Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            width: 300,
+            child: FeedGlobeMode(home: true, child: FeedPostGlobe(block: wish)),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      final globe = tester.widget<GlobeView>(find.byType(GlobeView));
+      expect(globe.wishPoints, [
+        (lat: spot.lat, lng: spot.lng, name: 'Registan'),
+      ]);
+      expect(globe.wishesApart, isTrue);
+      expect(globe.wishRegions, {'UZ-SA': 1});
+      expect(find.byWidgetPredicate((w) => w is OtherPinPhoto), findsNothing);
+      expect(find.byType(PostPinCard), findsOneWidget);
       await tester.pump(const Duration(seconds: 1));
     });
 

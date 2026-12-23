@@ -62,6 +62,12 @@ class GlobeHarness {
     when(
       () => posts.wishlistGlobeOf(userId: any(named: 'userId')),
     ).thenAnswer((_) => const Stream<TravelMap>.empty());
+    when(
+      () => posts.wishlistGlobeOnce(userId: any(named: 'userId')),
+    ).thenAnswer((_) async => const TravelMap(regions: {}, pins: []));
+    when(
+      () => posts.wishlistGlobeKept(userId: any(named: 'userId')),
+    ).thenReturn(null);
   }
 
   final app = MockAppBloc();

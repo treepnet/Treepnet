@@ -138,6 +138,17 @@ class PostsRepository implements PostsBaseRepository {
       _databaseClient.wishlistGlobeOf(userId: userId);
 
   @override
+  Future<TravelMap> wishlistGlobeOnce({required String userId}) =>
+      _databaseClient.wishlistGlobeOnce(userId: userId);
+
+  @override
+  TravelMap? wishlistGlobeKept({required String userId}) =>
+      _databaseClient.wishlistGlobeKept(userId: userId);
+
+  @override
+  void refreshWishlistGlobes() => _databaseClient.refreshWishlistGlobes();
+
+  @override
   Future<TravelPin?> wishPinOf({required String postId}) =>
       _databaseClient.wishPinOf(postId: postId);
 

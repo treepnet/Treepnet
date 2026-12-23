@@ -147,6 +147,9 @@ void main() {
   group('the wishlist globe', () {
     late _MockPostgrest postgrest;
     late List<Object?> asked;
+    // What the server answers: its regions, or (offline) an error.
+    late Map<String, int> serverRegions;
+    late bool offline;
 
     /// Real time for the database's live query to answer (it waits a little
     /// before each).
@@ -159,6 +162,8 @@ void main() {
     setUp(() {
       postgrest = _MockPostgrest();
       asked = [];
+      serverRegions = {'RU-MOS': 1};
+      offline = false;
       when(repo.postgrest).thenReturn(postgrest);
       when(
         () => postgrest.rpc<List<dynamic>>(
@@ -167,9 +172,10 @@ void main() {
         ),
       ).thenAnswer((call) {
         asked.add((call.namedArguments[#params] as Map)['p_user']);
+        if (offline) throw Exception('offline');
         return _Answer<List<dynamic>>([
           {
-            'regions': {'RU-MOS': 1},
+            'regions': serverRegions,
             'points': [
               {
                 'post_id': 'p',
@@ -225,6 +231,71 @@ void main() {
     test('not an id: nothing asked', () async {
       expect(await client.wishlistGlobeOf(userId: 'nope').toList(), isEmpty);
       expect(asked, isEmpty);
+    });
+
+    group("Home's, once", () {
+      test('kept: not asked again; after a refresh it is, the one kept '
+          'shown meanwhile; an answer no different is the one kept', () async {
+        expect(client.wishlistGlobeKept(userId: _other), isNull);
+        final first = await client.wishlistGlobeOnce(userId: _other);
+        expect(asked, [_other]);
+        expect(first.regions, {'RU-MOS': 1});
+        expect(client.wishlistGlobeKept(userId: _other), same(first));
+        expect(await client.wishlistGlobeOnce(userId: _other), same(first));
+        expect(asked, [_other]);
+
+        client.refreshWishlistGlobes();
+        expect(client.wishlistGlobeKept(userId: _other), same(first));
+        expect(await client.wishlistGlobeOnce(userId: _other), same(first));
+        expect(asked, [_other, _other]);
+      });
+
+      test('changed: the new one, kept', () async {
+        final first = await client.wishlistGlobeOnce(userId: _other);
+        serverRegions = {'RU-MOS': 2};
+        client.refreshWishlistGlobes();
+        final second = await client.wishlistGlobeOnce(userId: _other);
+        expect(second, isNot(same(first)));
+        expect(second.regions, {'RU-MOS': 2});
+        expect(client.wishlistGlobeKept(userId: _other), same(second));
+      });
+
+      test('two at once: asked once', () async {
+        final both = await Future.wait([
+          client.wishlistGlobeOnce(userId: _other),
+          client.wishlistGlobeOnce(userId: _other),
+        ]);
+        expect(asked, [_other]);
+        expect(both.first, same(both.last));
+      });
+
+      test("the user's own: never kept", () async {
+        await client.wishlistGlobeOnce(userId: _me);
+        await client.wishlistGlobeOnce(userId: _me);
+        expect(asked, [_me, _me]);
+        expect(client.wishlistGlobeKept(userId: _me), isNull);
+      });
+
+      test('offline: the one kept; with none, the error', () async {
+        offline = true;
+        await expectLater(
+          client.wishlistGlobeOnce(userId: _other),
+          throwsException,
+        );
+        offline = false;
+        final first = await client.wishlistGlobeOnce(userId: _other);
+        offline = true;
+        client.refreshWishlistGlobes();
+        expect(await client.wishlistGlobeOnce(userId: _other), same(first));
+      });
+
+      test('another account: none kept', () async {
+        await client.wishlistGlobeOnce(userId: _other);
+        client.forgetServerSnapshots();
+        expect(client.wishlistGlobeKept(userId: _other), isNull);
+        await client.wishlistGlobeOnce(userId: _other);
+        expect(asked, [_other, _other]);
+      });
     });
   });
 

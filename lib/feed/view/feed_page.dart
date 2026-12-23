@@ -446,6 +446,9 @@ class _FeedBodyState extends State<FeedBody> {
       _hasNewPosts = false;
       _newestId = null;
     });
+    // The wishlists on its globes asked for again too (someone's may have
+    // changed since: kept half a minute).
+    context.read<PostsRepository>().refreshWishlistGlobes();
     final feed = context.read<FeedBloc>()..add(const FeedRefreshRequested());
     // (Read, the stories' bloc starts their live feed: not while off.)
     if (AppFeatures.isOn(AppFeature.stories)) {

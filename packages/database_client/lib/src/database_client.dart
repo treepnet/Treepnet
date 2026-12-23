@@ -346,6 +346,24 @@ abstract class PostsBaseRepository {
   /// own wishlist changes on this phone, so their own globe follows it.
   Stream<TravelMap> wishlistGlobeOf({required String userId});
 
+  /// [userId]'s wishlist globe once, as [wishlistGlobeOf] first gives it,
+  /// for Home's globes: kept half a minute, so a feed scrolled through one
+  /// person's posts asks once, not for every card. The user's own is never
+  /// kept (it changes on this phone). An answer no different from the one
+  /// kept is the one kept (a globe given it draws nothing anew). When the
+  /// server can't be reached: the one kept before, or, with none, the error.
+  Future<TravelMap> wishlistGlobeOnce({required String userId});
+
+  /// [userId]'s wishlist globe kept from an earlier [wishlistGlobeOnce],
+  /// however old: shown at once while it is asked for again. Null: none
+  /// kept (the user's own never is).
+  TravelMap? wishlistGlobeKept({required String userId});
+
+  /// The wishlist globes kept are asked for again the next time
+  /// ([wishlistGlobeOnce]), however new (the user asked for a fresh feed);
+  /// they still show meanwhile ([wishlistGlobeKept]).
+  void refreshWishlistGlobes();
+
   /// The spot of the wish [postId] (a wish of its author's own, see
   /// `Post.isWish`), with its small photo, if the phone has it: the user's
   /// own and those of the people they follow (Home's).
@@ -766,6 +784,8 @@ class PowerSyncDatabaseClient extends DatabaseClient {
     // for the last account isn't kept either.
     _travelCache.clear();
     _travelFetching.clear();
+    _wishlistCache.clear();
+    _wishlistFetching.clear();
     _travelEpoch++;
     _pendingLikes.clear();
     _pendingWishlists.clear();
@@ -4009,6 +4029,81 @@ WHERE user_id = ?1 AND story_id = ?2 AND region_iso = ?3
         });
   }
 
+  /// The wishlist globes kept ([wishlistGlobeOnce]), each with when it came
+  /// and which ask it answered; and those on their way.
+  final _wishlistCache = <String, ({TravelMap map, DateTime at, int ask})>{};
+  final _wishlistFetching = <String, Future<TravelMap>>{};
+  var _wishlistAsks = 0;
+
+  /// How long a wishlist globe kept is new enough not to be asked for
+  /// again: someone's wishlist changes on their phone, not this one, so the
+  /// one kept is behind by this much at most.
+  static const _wishlistLife = Duration(seconds: 30);
+
+  @override
+  TravelMap? wishlistGlobeKept({required String userId}) =>
+      userId == currentUserId ? null : _wishlistCache[userId]?.map;
+
+  @override
+  void refreshWishlistGlobes() {
+    _wishlistCache.updateAll(
+      (_, kept) => (
+        map: kept.map,
+        at: DateTime.fromMillisecondsSinceEpoch(0),
+        ask: kept.ask,
+      ),
+    );
+    // One on its way may have been asked before the refresh.
+    _wishlistFetching.clear();
+  }
+
+  @override
+  Future<TravelMap> wishlistGlobeOnce({required String userId}) {
+    final own = userId == currentUserId;
+    // (The user's own is never kept, below.)
+    final kept = _wishlistCache[userId];
+    if (kept != null && DateTime.now().difference(kept.at) < _wishlistLife) {
+      return Future.value(kept.map);
+    }
+    // One on its way is as fresh as any.
+    final fetching = _wishlistFetching[userId];
+    if (fetching != null) return fetching;
+    final epoch = _travelEpoch;
+    final ask = ++_wishlistAsks;
+    late final Future<TravelMap> fetch;
+    fetch = wishlistGlobeOf(userId: userId).first
+        .then(
+          (map) {
+            if (own || epoch != _travelEpoch) return map;
+            final last = _wishlistCache[userId];
+            // No different: the one kept (and drawn already).
+            final answer = last != null && _sameTravel(last.map, map)
+                ? last.map
+                : map;
+            // An older ask answering last (one from before a refresh)
+            // keeps nothing.
+            if (last != null && last.ask > ask) return answer;
+            _wishlistCache
+              ..remove(userId)
+              ..[userId] = (map: answer, at: DateTime.now(), ask: ask);
+            while (_wishlistCache.length > _travelKept) {
+              _wishlistCache.remove(_wishlistCache.keys.first);
+            }
+            return answer;
+          },
+          // Offline or the server busy: the last one kept, if any.
+          onError: (Object error, StackTrace stack) =>
+              kept?.map ?? Error.throwWithStackTrace(error, stack),
+        )
+        .whenComplete(() {
+          if (identical(_wishlistFetching[userId], fetch)) {
+            _wishlistFetching.remove(userId);
+          }
+        });
+    _wishlistFetching[userId] = fetch;
+    return fetch;
+  }
+
   /// [row] (`wishlist_globe`'s answer for [userId], the user themselves)
   /// without their own wishes no longer on the phone: deleted, the delete
   /// on its way up (the server, asked at once, still had it), each taken
@@ -4076,6 +4171,9 @@ WHERE user_id = ?1 AND story_id = ?2 AND region_iso = ?3
       photos: pinPhotos(row['photos']),
     );
   }
+
+  static bool _sameTravel(TravelMap a, TravelMap b) =>
+      mapEquals(a.regions, b.regions) && listEquals(a.pins, b.pins);
 
   static bool _sameRows(
     List<Map<String, Object?>> a,
