@@ -996,5 +996,19 @@
   "noWishlistsYetText": "No one has added it yet",
   "wishPostingText": "Adding to your wishlist…",
   "wishPostedText": "Added to your wishlist",
-  "wishNotPublishedText": "Not added to your wishlist"
+  "wishNotPublishedText": "Not added to your wishlist",
+  "wishlistsCountText": "{count, plural, =1{1 wishlist} other{{count} wishlists}}",
+  "@wishlistsCountText": {
+    "description": "How many posts someone has on their wishlist, after their countries, regions and locations over a Home globe",
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "wishlistsCount": "{count, plural, =1{Wishlist} other{Wishlists}}",
+  "@wishlistsCount": {
+    "description": "Under how many posts someone has on their wishlist, on their profile",
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  }
 }

@@ -364,6 +364,13 @@ abstract class PostsBaseRepository {
   /// they still show meanwhile ([wishlistGlobeKept]).
   void refreshWishlistGlobes();
 
+  /// How many posts are on [userId]'s wishlist (those its globe shows: only
+  /// a post with a place goes on one): at once as [wishlistGlobeOnce] has
+  /// it, then again each time their wishlist globe is asked for anew (their
+  /// profile refreshed, the user's own wishlist changed). Nothing when it
+  /// can't be had.
+  Stream<int> wishlistCountOf({required String userId});
+
   /// The spot of the wish [postId] (a wish of its author's own, see
   /// `Post.isWish`), with its small photo, if the phone has it: the user's
   /// own and those of the people they follow (Home's).
@@ -4014,20 +4021,54 @@ WHERE user_id = ?1 AND story_id = ?2 AND region_iso = ?3
                 params: {'p_user': userId},
               );
           final row = rows.whereType<Map<String, dynamic>>().firstOrNull;
-          if (row == null) {
-            return _withOwnWishes(
-              const TravelMap(regions: {}, pins: []),
-              local,
-            );
-          }
-          return _withOwnWishes(
-            TravelMap.fromRow(
-              own ? _withoutWishesGone(row, userId, local) : row,
-            ),
+          final map = _withOwnWishes(
+            row == null
+                ? const TravelMap(regions: {}, pins: [])
+                : TravelMap.fromRow(
+                    own ? _withoutWishesGone(row, userId, local) : row,
+                  ),
             local,
           );
+          _wishlistAnswers.add((userId: userId, map: map));
+          return map;
         });
   }
+
+  /// Every wishlist globe the server gives, and whose: how many posts are
+  /// on someone's wishlist follows them ([wishlistCountOf]).
+  final _wishlistAnswers =
+      StreamController<({String userId, TravelMap map})>.broadcast();
+
+  @override
+  Stream<int> wishlistCountOf({required String userId}) {
+    StreamSubscription<({String userId, TravelMap map})>? later;
+    late final StreamController<int> counts;
+    counts = StreamController<int>(
+      onListen: () {
+        var answered = false;
+        later = _wishlistAnswers.stream
+            .where((answer) => answer.userId == userId)
+            .listen((answer) {
+              answered = true;
+              counts.add(_wishCount(answer.map));
+            });
+        unawaited(
+          wishlistGlobeOnce(userId: userId).then(
+            (map) {
+              // One asked anew came first: it is as new.
+              if (!answered && !counts.isClosed) counts.add(_wishCount(map));
+            },
+            onError: (Object _) {},
+          ),
+        );
+      },
+      onCancel: () => later?.cancel(),
+    );
+    return counts.stream.distinct();
+  }
+
+  static int _wishCount(TravelMap map) =>
+      map.pins.where((pin) => pin.postId != null).length;
 
   /// The wishlist globes kept ([wishlistGlobeOnce]), each with when it came
   /// and which ask it answered; and those on their way.

@@ -45,6 +45,10 @@ class UserProfileBloc extends Bloc<UserProfileEvent, UserProfileState> {
       _onUserProfileFollowersCountSubscriptionRequested,
       transformer: throttleDroppable(),
     );
+    on<UserProfileWishlistsCountSubscriptionRequested>(
+      _onUserProfileWishlistsCountSubscriptionRequested,
+      transformer: throttleDroppable(),
+    );
     on<UserProfileUpdateRequested>(_onUserProfileUpdateRequested);
     on<UserProfileFetchFollowersRequested>(_onFollowersFetch);
     // restartable: only the latest fetch's result should win.
@@ -205,6 +209,17 @@ class UserProfileBloc extends Bloc<UserProfileEvent, UserProfileState> {
       _userRepository.followersCountOf(userId: _userId),
       onData: (followersCount) =>
           state.copyWith(followersCount: followersCount),
+    );
+  }
+
+  Future<void> _onUserProfileWishlistsCountSubscriptionRequested(
+    UserProfileWishlistsCountSubscriptionRequested event,
+    Emitter<UserProfileState> emit,
+  ) async {
+    await emit.forEach(
+      _postsRepository.wishlistCountOf(userId: _userId),
+      onData: (wishlistsCount) =>
+          state.copyWith(wishlistsCount: wishlistsCount),
     );
   }
 

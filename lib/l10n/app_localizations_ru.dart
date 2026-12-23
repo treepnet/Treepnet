@@ -1950,23 +1950,49 @@ class AppLocalizationsRu extends AppLocalizations {
       'Те, на кого вы подписаны, делятся новыми путешествиями. Загляните!';
 
   @override
-  String get wishlistText => 'Хочу посетить';
+  String get wishlistText => 'Вишлист';
 
   @override
-  String get addToWishlistText => 'Хочу посетить';
+  String get addToWishlistText => 'Добавить в вишлист';
 
   @override
-  String get removeFromWishlistText => 'Убрать из «Хочу посетить»';
+  String get removeFromWishlistText => 'Убрать из вишлиста';
 
   @override
   String get noWishlistsYetText => 'Пока никто не добавил';
 
   @override
-  String get wishPostingText => 'Добавляем в «Хочу посетить»…';
+  String get wishPostingText => 'Добавляем в вишлист…';
 
   @override
-  String get wishPostedText => 'Добавлено в «Хочу посетить»';
+  String get wishPostedText => 'Добавлено в вишлист';
 
   @override
-  String get wishNotPublishedText => 'Не добавлено в «Хочу посетить»';
+  String get wishNotPublishedText => 'Не добавлено в вишлист';
+
+  @override
+  String wishlistsCountText(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count вишлиста',
+      many: '$count вишлистов',
+      few: '$count вишлиста',
+      one: '$count вишлист',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String wishlistsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Вишлиста',
+      many: 'Вишлистов',
+      few: 'Вишлиста',
+      one: 'Вишлист',
+    );
+    return '$_temp0';
+  }
 }

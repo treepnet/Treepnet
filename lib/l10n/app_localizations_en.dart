@@ -1935,4 +1935,26 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get wishNotPublishedText => 'Not added to your wishlist';
+
+  @override
+  String wishlistsCountText(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count wishlists',
+      one: '1 wishlist',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String wishlistsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Wishlists',
+      one: 'Wishlist',
+    );
+    return '$_temp0';
+  }
 }

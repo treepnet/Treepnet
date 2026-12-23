@@ -149,6 +149,10 @@ class PostsRepository implements PostsBaseRepository {
   void refreshWishlistGlobes() => _databaseClient.refreshWishlistGlobes();
 
   @override
+  Stream<int> wishlistCountOf({required String userId}) =>
+      _databaseClient.wishlistCountOf(userId: userId);
+
+  @override
   Future<TravelPin?> wishPinOf({required String postId}) =>
       _databaseClient.wishPinOf(postId: postId);
 

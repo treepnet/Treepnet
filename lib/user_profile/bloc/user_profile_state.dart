@@ -25,6 +25,7 @@ class UserProfileState extends Equatable {
     required this.followingsCount,
     required this.followersCount,
     required this.access,
+    this.wishlistsCount = 0,
     this.followersStatus = FollowListStatus.loading,
     this.followingsStatus = FollowListStatus.loading,
     this.followersEnd = false,
@@ -50,6 +51,9 @@ class UserProfileState extends Equatable {
   final int postsCount;
   final int followingsCount;
   final int followersCount;
+
+  /// How many posts are on their wishlist.
+  final int wishlistsCount;
   final ProfileAccess access;
   final FollowListStatus followersStatus;
   final FollowListStatus followingsStatus;
@@ -68,6 +72,7 @@ class UserProfileState extends Equatable {
     postsCount,
     followingsCount,
     followersCount,
+    wishlistsCount,
     followersStatus,
     followingsStatus,
     followersEnd,
@@ -82,6 +87,7 @@ class UserProfileState extends Equatable {
     int? postsCount,
     int? followingsCount,
     int? followersCount,
+    int? wishlistsCount,
     ProfileAccess? access,
     FollowListStatus? followersStatus,
     FollowListStatus? followingsStatus,
@@ -97,6 +103,7 @@ class UserProfileState extends Equatable {
       postsCount: postsCount ?? this.postsCount,
       followingsCount: followingsCount ?? this.followingsCount,
       followersCount: followersCount ?? this.followersCount,
+      wishlistsCount: wishlistsCount ?? this.wishlistsCount,
       followersStatus: followersStatus ?? this.followersStatus,
       followingsStatus: followingsStatus ?? this.followingsStatus,
       followersEnd: followersEnd ?? this.followersEnd,

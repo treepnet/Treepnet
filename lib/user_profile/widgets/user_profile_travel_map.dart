@@ -374,11 +374,13 @@ class _UserProfileTravelMapState extends State<UserProfileTravelMap>
 /// "5 countries · 12 regions" over the globe: how much someone has travelled,
 /// which the map alone didn't say. The regions are those the globe colours;
 /// their countries are counted once each. Nothing until there is one. Over
-/// the profile's globe and the new feed's (there, "· 28 locations" too).
+/// the profile's globe and the new feed's (there, "· 28 locations" too, and
+/// on Home "· 7 wishlists").
 class TravelCountBadge extends StatelessWidget {
   const TravelCountBadge({
     required this.visited,
     this.locations,
+    this.wishlists,
     this.maxWidth = double.infinity,
     super.key,
   });
@@ -388,6 +390,10 @@ class TravelCountBadge extends StatelessWidget {
   /// Their locations (every post put on a place), last; none while there
   /// are none (or not yet known).
   final int? locations;
+
+  /// How many posts are on their wishlist, after their locations; none
+  /// while there are none (or not yet known).
+  final int? wishlists;
 
   /// At most this wide (what the globe leaves): a longer line ends in "…".
   final double maxWidth;
@@ -414,6 +420,8 @@ class TravelCountBadge extends StatelessWidget {
             l10n.regionsCountText(regions),
             if (locations case final locations? when locations > 0)
               l10n.locationsCountText(locations),
+            if (wishlists case final wishlists? when wishlists > 0)
+              l10n.wishlistsCountText(wishlists),
           ].join(' · '),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,

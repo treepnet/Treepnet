@@ -92,7 +92,7 @@ const BODIES = {
     follow_request: 'хочет подписаться на вас',
     comment_like: 'нравится ваш комментарий',
     follow_accepted: 'принял(а) ваш запрос на подписку',
-    wishlist: 'добавил(а) вашу публикацию в «Хочу посетить»',
+    wishlist: 'добавил(а) вашу публикацию в вишлист',
   },
 };
 // Kinds whose body is a lead-in and the comment's text.

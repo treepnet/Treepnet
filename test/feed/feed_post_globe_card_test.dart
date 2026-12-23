@@ -832,6 +832,8 @@ void main() {
       expect(globe.wishRegions, {'TR-34': 2, 'IN-MH': 1});
       expect(globe.wishesApart, isFalse);
       expect(globe.onWishTap, isNotNull);
+      // How many are on it, after their countries and regions.
+      expect(find.text('1 country · 1 region · 3 wishlists'), findsOneWidget);
       // Their own as ever.
       expect(globe.points.map((p) => p.lat), [41.36]);
       verify(() => posts.wishlistGlobeOnce(userId: 'author')).called(1);
@@ -941,6 +943,7 @@ void main() {
       expect(globe.wishPoints, isEmpty);
       expect(globe.wishRegions, isEmpty);
       expect(globe.onWishTap, isNull);
+      expect(find.text('1 country · 1 region'), findsOneWidget);
 
       AppFeatures.off.value = const {AppFeature.wishlist};
       await tester.pumpWidget(const SizedBox());

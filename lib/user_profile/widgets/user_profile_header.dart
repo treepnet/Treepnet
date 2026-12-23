@@ -189,6 +189,11 @@ class UserProfileStatisticsCounts extends StatelessWidget {
     final followingsCount = context.select(
       (UserProfileBloc bloc) => bloc.state.followingsCount,
     );
+    final wishlistsCount = context.select(
+      (UserProfileBloc bloc) => bloc.state.wishlistsCount,
+    );
+    // How many are on their wishlist, after their posts.
+    final wishlists = AppFeatures.isOnIn(context, AppFeature.wishlist);
 
     // Figma: three plain columns on the page background — no card, no border,
     // no dividers between them.
@@ -202,6 +207,13 @@ class UserProfileStatisticsCounts extends StatelessWidget {
               value: postsCount,
             ),
           ),
+          if (wishlists)
+            Expanded(
+              child: UserProfileStatistic(
+                name: l10n.wishlistsCount(wishlistsCount),
+                value: wishlistsCount,
+              ),
+            ),
           Expanded(
             child: UserProfileStatistic(
               name: l10n.followersText,

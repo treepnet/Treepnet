@@ -58,6 +58,12 @@ final class UserProfileFollowersCountSubscriptionRequested
   const UserProfileFollowersCountSubscriptionRequested();
 }
 
+/// How many posts are on the profile's wishlist, kept up to date.
+final class UserProfileWishlistsCountSubscriptionRequested
+    extends UserProfileEvent {
+  const UserProfileWishlistsCountSubscriptionRequested();
+}
+
 final class UserProfileFetchFollowersRequested extends UserProfileEvent {
   const UserProfileFetchFollowersRequested({this.userId});
 

@@ -860,11 +860,13 @@
   "comeBackReminderBody2": "Возвращайтесь: новые места и новые воспоминания ждут здесь.",
   "comeBackReminderTitle3": "Давно вас не видно 👋",
   "comeBackReminderBody3": "Те, на кого вы подписаны, делятся новыми путешествиями. Загляните!",
-  "wishlistText": "Хочу посетить",
-  "addToWishlistText": "Хочу посетить",
-  "removeFromWishlistText": "Убрать из «Хочу посетить»",
+  "wishlistText": "Вишлист",
+  "addToWishlistText": "Добавить в вишлист",
+  "removeFromWishlistText": "Убрать из вишлиста",
   "noWishlistsYetText": "Пока никто не добавил",
-  "wishPostingText": "Добавляем в «Хочу посетить»…",
-  "wishPostedText": "Добавлено в «Хочу посетить»",
-  "wishNotPublishedText": "Не добавлено в «Хочу посетить»"
+  "wishPostingText": "Добавляем в вишлист…",
+  "wishPostedText": "Добавлено в вишлист",
+  "wishNotPublishedText": "Не добавлено в вишлист",
+  "wishlistsCountText": "{count, plural, one{{count} вишлист} few{{count} вишлиста} many{{count} вишлистов} other{{count} вишлиста}}",
+  "wishlistsCount": "{count, plural, one{Вишлист} few{Вишлиста} many{Вишлистов} other{Вишлиста}}"
 }

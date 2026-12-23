@@ -143,6 +143,10 @@ class _FeedPostGlobeState extends State<FeedPostGlobe>
 
   /// It as it came ([_takeWishlist]), and the last ask for it.
   TravelMap? _wishlistMap;
+
+  /// How many posts are on it (over the globe, after the author's
+  /// locations).
+  int _wishlistCount = 0;
   var _wishlistAsks = 0;
 
   /// Its places and how many are in each region, for the globe (as on the
@@ -460,6 +464,7 @@ class _FeedPostGlobeState extends State<FeedPostGlobe>
   void _takeWishlist(TravelMap? wishes) {
     _wishlistMap = wishes;
     _wishlist = wishes?.pins ?? const [];
+    _wishlistCount = _wishlist.where((wish) => wish.postId != null).length;
     _wishlistPoints = wishes?.postPoints ?? const [];
     _wishRegions = wishes?.regions ?? const {};
     final spots = <String, List<TravelPin>>{};
@@ -1137,6 +1142,9 @@ class _FeedPostGlobeState extends State<FeedPostGlobe>
           child: TravelCountBadge(
             visited: map?.regions ?? const {},
             locations: locations,
+            // How many are on the author's wishlist (Home's: none fetched
+            // elsewhere).
+            wishlists: _wishlistCount,
             maxWidth: size.width - 2 * AppSpacing.sm,
           ),
         ),

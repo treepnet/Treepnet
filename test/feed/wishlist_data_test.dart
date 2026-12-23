@@ -150,6 +150,8 @@ void main() {
     // What the server answers: its regions, or (offline) an error.
     late Map<String, int> serverRegions;
     late bool offline;
+    // How many posts the server has on the wishlist (each the same spot).
+    late int serverPosts;
 
     /// Real time for the database's live query to answer (it waits a little
     /// before each).
@@ -164,6 +166,7 @@ void main() {
       asked = [];
       serverRegions = {'RU-MOS': 1};
       offline = false;
+      serverPosts = 1;
       when(repo.postgrest).thenReturn(postgrest);
       when(
         () => postgrest.rpc<List<dynamic>>(
@@ -177,16 +180,17 @@ void main() {
           {
             'regions': serverRegions,
             'points': [
-              {
-                'post_id': 'p',
-                'user_id': _other,
-                'lat': 55.75,
-                'lng': 37.62,
-                'name': 'Red Square',
-                'region': 'RU-MOS',
-                'thumb': null,
-                'photos': 2,
-              },
+              for (var i = 0; i < serverPosts; i++)
+                {
+                  'post_id': i == 0 ? 'p' : 'p$i',
+                  'user_id': _other,
+                  'lat': 55.75,
+                  'lng': 37.62,
+                  'name': 'Red Square',
+                  'region': 'RU-MOS',
+                  'thumb': null,
+                  'photos': 2,
+                },
             ],
           },
         ]);
@@ -287,6 +291,37 @@ void main() {
         offline = true;
         client.refreshWishlistGlobes();
         expect(await client.wishlistGlobeOnce(userId: _other), same(first));
+      });
+
+      test('how many on it: at once, then as it is asked for anew '
+          '(their profile refreshed)', () async {
+        final counts = <int>[];
+        final sub = client.wishlistCountOf(userId: _other).listen(counts.add);
+        addTearDown(sub.cancel);
+        await settle();
+        expect(counts, [1]);
+        // Their profile's globe asks again; the count follows.
+        serverPosts = 3;
+        final globe = client.wishlistGlobeOf(userId: _other).listen((_) {});
+        addTearDown(globe.cancel);
+        await settle();
+        expect(counts, [1, 3]);
+        // Another's answers aren't theirs.
+        final mine = client.wishlistGlobeOf(userId: _me).listen((_) {});
+        addTearDown(mine.cancel);
+        serverPosts = 5;
+        await settle();
+        expect(counts, [1, 3]);
+      });
+
+      test('how many on it: from the one kept, not asked again', () async {
+        await client.wishlistGlobeOnce(userId: _other);
+        final counts = <int>[];
+        final sub = client.wishlistCountOf(userId: _other).listen(counts.add);
+        addTearDown(sub.cancel);
+        await settle();
+        expect(counts, [1]);
+        expect(asked, [_other]);
       });
 
       test('another account: none kept', () async {

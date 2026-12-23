@@ -3284,6 +3284,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not added to your wishlist'**
   String get wishNotPublishedText;
+
+  /// How many posts someone has on their wishlist, after their countries, regions and locations over a Home globe
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 wishlist} other{{count} wishlists}}'**
+  String wishlistsCountText(int count);
+
+  /// Under how many posts someone has on their wishlist, on their profile
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Wishlist} other{Wishlists}}'**
+  String wishlistsCount(int count);
 }
 
 class _AppLocalizationsDelegate

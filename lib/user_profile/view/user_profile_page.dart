@@ -42,16 +42,23 @@ class UserProfilePage extends StatelessWidget {
     return MultiBlocProvider(
       providers: [
         BlocProvider(
-          create: (context) =>
-              UserProfileBloc(
-                  userId: userId,
-                  postsRepository: context.read<PostsRepository>(),
-                  userRepository: context.read<UserRepository>(),
-                )
-                ..add(const UserProfileSubscriptionRequested())
-                ..add(const UserProfilePostsCountSubscriptionRequested())
-                ..add(const UserProfileFollowingsCountSubscriptionRequested())
-                ..add(const UserProfileFollowersCountSubscriptionRequested()),
+          create: (context) {
+            final bloc =
+                UserProfileBloc(
+                    userId: userId,
+                    postsRepository: context.read<PostsRepository>(),
+                    userRepository: context.read<UserRepository>(),
+                  )
+                  ..add(const UserProfileSubscriptionRequested())
+                  ..add(const UserProfilePostsCountSubscriptionRequested())
+                  ..add(const UserProfileFollowingsCountSubscriptionRequested())
+                  ..add(const UserProfileFollowersCountSubscriptionRequested());
+            // How many are on their wishlist: with the wishlist on only.
+            if (AppFeatures.isOn(AppFeature.wishlist)) {
+              bloc.add(const UserProfileWishlistsCountSubscriptionRequested());
+            }
+            return bloc;
+          },
         ),
       ],
       child: UserProfileView(userId: userId, props: props),
